@@ -1,5 +1,3 @@
-//! The mining well (`TileMiningWell`).
-
 use super::after::{self, Left};
 use super::ground::{can_change, hand_over, is_air};
 use super::kept::Kept;
@@ -13,7 +11,6 @@ use rekkit_hooks::Game;
 const WELL: &str = "buildrust:mining_well";
 const PIPE: &str = "buildrust:mining_pipe";
 
-/// Whether it still digs is not saved, as in the original.
 static WELLS: Kept<MiningWell> = Kept::new();
 
 pub fn register(r: &mut dyn Registrar) {
@@ -25,7 +22,6 @@ pub fn register(r: &mut dyn Registrar) {
     mj::receives(r, &entity);
 }
 
-/// `BlockMiningWell`: the pipes go with the well.
 pub fn gone(game: &mut Game, pos: [i32; 3]) {
     let [x, mut y, z] = pos;
     y -= 1;

@@ -1,5 +1,3 @@
-//! Conductive pipes in the world (`PipeTransportPower`, `PipePowerWood`).
-
 use super::pipes::{At, pipe_at};
 use super::{burst, mj};
 use bc::Direction;
@@ -11,12 +9,11 @@ use rekkit_hooks::model_box::block_box;
 use rekkit_hooks::power::MjReceiver;
 use rekkit_hooks::{Entity, Game, machine, power};
 
-/// What the clients draw: 7 bits a side, then whether it is overloaded.
 const SHOWN: &str = "shown";
 const OVERLOAD: i64 = 1 << 42;
-/// `tracker.markTimeIfDelay(2 * updateFactor)`.
+
 const SHOW_EVERY: i64 = 20;
-/// `World.createExplosion(..., 3.0F)`, after which the pipe is gone.
+
 const BLAST: f32 = 3.0;
 
 struct Beside {
@@ -44,7 +41,7 @@ fn look(game: &mut Game, at: &At) -> Beside {
         if pipe_at(game, to).is_some_and(|pipe| pipe.family == Family::Power) {
             beside.pipes[side as usize] = true;
         } else if let Some(machine) = power::receiver(game, at.pos, side) {
-            // `TileEngine.powerRequest` is 0: engines feed pipes and ask them for nothing.
+
             let engine = game.native_block(to).starts_with("buildrust:engine_");
             let max = machine.store(game.host).max_in;
             let ask = if engine { 0 } else { max as i32 };
@@ -54,7 +51,6 @@ fn look(game: &mut Game, at: &At) -> Beside {
     beside
 }
 
-/// The power pipe at `pos`, changed by `f` and saved.
 fn with<R>(game: &mut Game, pos: [i32; 3], f: impl FnOnce(&mut PowerPipe, i64) -> R) -> Option<R> {
     let pipe = pipe_at(game, pos).filter(|pipe| pipe.family == Family::Power)?;
     let now = game.game_time();
@@ -147,7 +143,6 @@ fn read(nbt: &Compound) -> i64 {
     }
 }
 
-/// Whether any power shows in it.
 pub fn flows(nbt: &Compound) -> bool {
     read(nbt) & !OVERLOAD != 0
 }
@@ -158,7 +153,6 @@ pub fn sent(nbt: &Compound, sent: &mut Compound) {
     }
 }
 
-/// `RenderPipe.renderPower`: a beam to each side, as thick as the power that went there.
 pub fn draw(nbt: &Compound, draw: &mut dyn BlockEntityDrawContext) {
     let shown = read(nbt);
     let sprite = if shown & OVERLOAD != 0 {
@@ -171,7 +165,7 @@ pub fn draw(nbt: &Compound, draw: &mut dyn BlockEntityDrawContext) {
         if bar == 0 {
             continue;
         }
-        // `initializeDisplayPowerList`: from 0.005 to half a block, in 100 stages.
+
         let half = 0.0025 + 0.495 / 200.0 * bar.min(99) as f32;
         let out = side.offset();
         let low = out.map(|along| if along < 0 { 0.0 } else { 0.5 - half });

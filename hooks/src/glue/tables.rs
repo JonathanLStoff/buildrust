@@ -1,6 +1,3 @@
-//! The assembly table and the assembly workbench (`TileAssemblyTable`,
-//! `TileAssemblyAdvancedWorkbench`), which lasers feed.
-
 use super::ground::{to_inventory, to_neighbours, to_pipe};
 use super::kept::Kept;
 use super::{is_pipe, pipe_filters, pipe_kit};
@@ -13,23 +10,21 @@ use rekkit_hooks::{Entity, Game, Stack, bridge, machine};
 
 const ASSEMBLY: &str = "buildrust:assembly_table";
 const WORKBENCH: &str = "buildrust:advanced_crafting_table";
-/// Set while the table wants a laser (`hasCurrentWork`).
+
 const WORK: &str = "work";
-/// The MJ lasers put in since its last tick.
+
 const LASERED: &str = "lasered";
-/// What the clients show: the assembly table's outputs, or the workbench's.
+
 const SHOWN: &str = "shown";
-/// The outputs on the assembly table's screen, in two columns of four.
+
 const OUTPUTS: usize = 8;
 const GRID: usize = 9;
 const STORAGE: usize = 27;
-/// The part of a facade's custom data that says what it looks like.
+
 const FACADE: &str = "block";
 
-/// An output on the screen: what, and whether it is planned (1) or being made (2).
 type Offer = (Product, u8);
 
-/// The workbench's grid and what it makes, so that the recipe is looked up once.
 static MADE: Kept<(Vec<Option<bc::Stack>>, Option<Stack>)> = Kept::new();
 
 pub fn register(r: &mut dyn Registrar) {
@@ -59,7 +54,6 @@ pub fn register(r: &mut dyn Registrar) {
     }
 }
 
-/// Whether the block at `pos` is a table that wants a laser (`ILaserTarget`).
 pub fn has_work(game: &Game, pos: [i32; 3]) -> bool {
     if !matches!(game.native_block(pos).as_str(), ASSEMBLY | WORKBENCH) {
         return false;
@@ -69,7 +63,6 @@ pub fn has_work(game: &Game, pos: [i32; 3]) -> bool {
     nbt.is_some_and(|nbt| nbt.contains_key(&WORK.into()))
 }
 
-/// `receiveLaserEnergy`.
 pub fn receive(game: &mut Game, pos: [i32; 3], mj: f32) {
     game.native_with_mod_block_entity(pos, |entity| {
         let sum = lasered(&entity.nbt) + mj;
@@ -92,7 +85,6 @@ fn set_work(nbt: &mut Compound, work: bool) {
     }
 }
 
-/// The first `count` slots, as the rules see them.
 fn slots(game: &Game, entity: &Entity, count: usize) -> Inventory {
     let mut own = Inventory::new(count);
     for (slot, item) in own.slots.iter_mut().zip(&entity.items) {
@@ -117,7 +109,6 @@ fn take(own: &mut Inventory, slot: usize, count: u32) {
     }
 }
 
-/// The blocks in the slots that a facade can be made of.
 fn facades(game: &Game, own: &Inventory) -> Vec<String> {
     let mut found = Vec::new();
     for stack in own.slots.iter().flatten() {
@@ -164,7 +155,6 @@ fn stack(product: &Product) -> Stack {
     }
 }
 
-/// Facades of `block`, which they remember.
 pub fn facade(block: &str, count: u32) -> Stack {
     let (mut data, mut patch) = (Compound::default(), Compound::default());
     data.insert(FACADE.into(), Tag::String(block.into()));
@@ -177,7 +167,6 @@ pub fn facade(block: &str, count: u32) -> Stack {
     }
 }
 
-/// The block a facade looks like.
 pub fn facade_of(stack: &ItemStack) -> Option<String> {
     bridge::custom_data(stack).remove(FACADE)
 }
@@ -197,7 +186,7 @@ fn assemble(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
         write(game, entity, &own);
         let left = to_neighbours(game, pos, stack(&craft.product));
         if let Some(left) = left.and_then(|left| game.engine(&left)) {
-            // It is set down on the table, not thrown up as a quarry's (`TileAssemblyTable.g`).
+
             let [x, y, z] = pos.map(f64::from);
             let level = game.level;
             if let Err(error) = level.spawn_item(game.host, x + 0.5, y + 0.7, z + 0.5, left, 10) {
@@ -213,7 +202,6 @@ fn assemble(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     }
 }
 
-/// Tells the clients what the assembly table's screen offers.
 fn offer(game: &mut Game, pos: [i32; 3], nbt: &mut Compound, state: &Assembly, own: &Inventory) {
     let all = outputs(game, own);
     let offers = all.iter().filter_map(|output| {
@@ -245,7 +233,6 @@ fn shown<T: serde::de::DeserializeOwned>(nbt: &Compound) -> Option<T> {
     }
 }
 
-/// `TileAssemblyAdvancedWorkbench.g`.
 fn workbench(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     let (now, level) = (game.game_time(), game.level);
     let grid = pipe_filters::read(&entity.nbt);
@@ -285,7 +272,6 @@ fn workbench(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     MADE.put(level, pos, now, (grid, made));
 }
 
-/// The storage slot each filled cell of the grid takes its item from; None if one finds none.
 fn bind(grid: &[Option<bc::Stack>], own: &Inventory) -> Option<Vec<Option<usize>>> {
     let mut taken = vec![0; own.slots.len()];
     let mut cells = Vec::new();
@@ -306,7 +292,6 @@ fn bind(grid: &[Option<bc::Stack>], own: &Inventory) -> Option<Vec<Option<usize>
     Some(cells)
 }
 
-/// Uses one item for each cell; the product, and what the items leave, go out or into storage.
 fn craft(
     game: &mut Game,
     pos: [i32; 3],
@@ -326,7 +311,7 @@ fn craft(
     for &slot in from.iter().flatten() {
         take(own, slot, 1);
     }
-    // From above: into any pipe but one below.
+
     let sides: Vec<_> = Direction::ALL
         .into_iter()
         .filter(|&d| d != Direction::Down)
@@ -465,7 +450,7 @@ impl BlockEntityPart for Table {
             }
             return;
         }
-        // The world does not hold the table while its button is handled.
+
         let mut slots = Inventory::new(assembly::SLOTS);
         for (slot, item) in slots.slots.iter_mut().zip(&event.entity.items) {
             *slot = item.as_ref().map(|item| bridge::stack(&game.stack(item)));

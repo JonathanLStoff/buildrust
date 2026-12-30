@@ -23,7 +23,7 @@ Modified BuildCraft 3.2.0 textures are retained under the MMPL-1.0.1 license; al
 
 ## Installing
 
-Install `buildrust` from the **Horizon Launcher** Mods browser or download the latest `.hmod` release from [`JonathanLStoff/rekkit` releases](https://github.com/JonathanLStoff/rekkit/releases/tag/buildrust) and place it in `horizon-native-mods/`.
+Install `buildrust` from the **Horizon Launcher** Mods browser or download the latest `.hmod` release from [Releases](https://github.com/JonathanLStoff/buildrust/releases/latest) and place it in `horizon-native-mods/`.
 
 ## Building from Source
 

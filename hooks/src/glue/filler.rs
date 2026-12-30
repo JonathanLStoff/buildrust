@@ -1,6 +1,3 @@
-//! The filler (`TileFiller`, `GuiFiller`): runs its pattern over the box of the land marks beside
-//! it, 25 MJ a block.
-
 use super::ground::{can_change, is_air, is_soft};
 use super::markers::{area_beside, array, block_pos, take};
 use super::pipe_kit::MODE;
@@ -15,16 +12,16 @@ use rekkit_hooks::page::{LABEL, Page};
 use rekkit_hooks::{Entity, Game, bridge, machine};
 
 const SIZE: [f32; 2] = [175.0, 240.0];
-/// Nine pattern slots on top (the up side), then 27 storage slots (`getStartInventorySide`).
+
 const PATTERN: usize = 9;
 const SLOTS: usize = 36;
-/// What the clients draw: the box's edges and the pattern's icon.
+
 const SHOWN: &str = "shown";
-/// Set once the filler has finished; the gates read it.
+
 const DONE: &str = "done";
 
 type Line = ([i32; 3], [i32; 3]);
-/// The box's edges and the icon's tile of `blocks.png`, if a pattern is picked.
+
 type Shown = (Vec<Line>, Option<u8>);
 
 pub fn register(r: &mut dyn Registrar) {
@@ -55,7 +52,6 @@ pub fn register(r: &mut dyn Registrar) {
     );
 }
 
-/// The `blocks.png` tile of each pattern's icon (`FillerFill*.getTextureIndex`).
 fn icon(pattern: Pattern) -> u8 {
     match pattern {
         Pattern::FillAll => 67,
@@ -67,7 +63,6 @@ fn icon(pattern: Pattern) -> u8 {
     }
 }
 
-/// The lines `Box.createLasers` draws along the edges of the box.
 fn outline(area: Option<([i32; 3], [i32; 3])>) -> Vec<Line> {
     let Some((min, max)) = area else {
         return Vec::new();
@@ -83,12 +78,10 @@ fn outline(area: Option<([i32; 3], [i32; 3])>) -> Vec<Line> {
         .collect()
 }
 
-/// `TileFiller.q_` and `doWork`: each block placed or broken costs 25 MJ; it goes on while the
-/// power lasts.
 fn work(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     let mut filler: Filler = machine::load(&entity.nbt).unwrap_or_default();
     filler.power = mj::load(&entity.nbt);
-    // `initialize`: the box comes from a land mark beside the filler, once; none means done.
+
     if filler.area.is_none() && !filler.done {
         match area_beside(game, pos) {
             Some((area, mark)) => {
@@ -107,7 +100,7 @@ fn work(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
         .collect();
     let grid: [Option<&str>; 9] = std::array::from_fn(|i| ids.get(i).and_then(|id| id.as_deref()));
     filler.set_recipe(&grid);
-    // The gate's mode (`actionActivated`): loop starts a finished pattern over; off stops it.
+
     let mode = entity.nbt.get(&MODE.into()).cloned();
     if mode == Some(Tag::Byte(3))
         && filler.done
@@ -118,7 +111,6 @@ fn work(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     }
     let off = mode == Some(Tag::Byte(2));
 
-    // `doWork` runs once per latency, and goes on while the MJ lasts (`doWork` calls itself).
     let now = game.game_time();
     let config = bc::power::config(FILLER);
     let ready = !off
@@ -153,7 +145,6 @@ fn work(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     show(game, pos, &mut entity.nbt, &shown);
 }
 
-/// The stacks of the block entity's slots, as the rules see them.
 fn slots(game: &Game, entity: &Entity) -> Vec<Option<Stack>> {
     entity
         .items
@@ -171,7 +162,6 @@ fn write(game: &Game, entity: &mut Entity, own: &[Option<Stack>]) {
     }
 }
 
-/// `TileFiller.doWork`: the first material slot that holds a block.
 fn material(game: &Game, own: &[Option<Stack>]) -> Option<usize> {
     own.iter()
         .enumerate()
@@ -183,7 +173,6 @@ fn material(game: &Game, own: &[Option<Stack>]) -> Option<usize> {
         .map(|(slot, _)| slot)
 }
 
-/// What the filler sees at `at`, as `IFillerPattern` asks.
 fn cell(game: &Game, at: [i32; 3]) -> Cell {
     if is_air(&game.native_block(at)) {
         Cell::Empty
@@ -196,7 +185,6 @@ fn cell(game: &Game, at: [i32; 3]) -> Cell {
     }
 }
 
-/// One item out of the material slot becomes the block at `at`.
 fn place(game: &mut Game, own: &mut [Option<Stack>], slot: usize, at: [i32; 3]) {
     let Some(item) = own[slot].as_mut() else {
         return;
@@ -209,7 +197,6 @@ fn place(game: &mut Game, own: &mut [Option<Stack>], slot: usize, at: [i32; 3]) 
     game.set_block(at, &id);
 }
 
-/// `BlockUtil.breakBlock`: the drops fall at the block, which becomes air.
 fn breaks(game: &mut Game, at: [i32; 3]) {
     for stack in game.block_drops(at) {
         game.pop_resource(at, stack);
@@ -225,7 +212,6 @@ fn flag(nbt: &mut Compound, done: bool) {
     }
 }
 
-/// Tells the clients what the filler shows; they are sent again only when it changes.
 fn show<T: serde::Serialize>(game: &mut Game, pos: [i32; 3], nbt: &mut Compound, what: &T) {
     let Ok(text) = ::serde_json::to_string(what) else {
         return;

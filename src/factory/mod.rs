@@ -1,5 +1,3 @@
-//! Machines that mine, move and craft.
-
 pub mod auto_workbench;
 pub mod frame;
 pub mod hopper;

@@ -1,5 +1,3 @@
-//! Land marks and path markers (`BlockMarker`, `TileMarker`, `TilePathMarker`).
-
 use super::{beams, facing, pipes::next};
 use bc::builders::marker::{self, Around, Marker};
 use bc::builders::path_marker::{self, PathMarker, PathMarkers};
@@ -12,14 +10,13 @@ use std::sync::{LazyLock, Mutex};
 
 const MARKER: &str = "buildrust:marker";
 const PATH: &str = "buildrust:path_marker";
-/// The lines the clients draw: the box in red, the signals in blue.
+
 const LINES: &str = "lines";
 
 type Lines = (Vec<Line>, Vec<Line>);
 type Line = ([i32; 3], [i32; 3]);
 type Seen = HashMap<(DimensionKey, [i32; 3]), i64>;
 
-/// `availableMarkers`: when each path marker last ticked.
 static PATHS: LazyLock<Mutex<Seen>> = LazyLock::new(Mutex::default);
 
 pub fn register(r: &mut dyn Registrar) {
@@ -36,7 +33,6 @@ struct Mark {
     path: bool,
 }
 
-/// The ways it can point, in the order `onBlockAdded` looks for something behind it.
 const SUPPORTS: [Side; 6] = [
     Side::East,
     Side::West,
@@ -46,7 +42,6 @@ const SUPPORTS: [Side; 6] = [
     Side::Down,
 ];
 
-/// `dropTorchIfCantStay`: it falls when the block it stands on goes.
 fn falls(game: &mut Game, pos: [i32; 3], name: &str) -> bool {
     let at = next(pos, facing(game, pos).opposite());
     let state = game.level.block_state(&*game.host, at);
@@ -75,7 +70,6 @@ pub fn array(BlockPos(x, y, z): BlockPos) -> [i32; 3] {
     [x, y, z]
 }
 
-/// The second is the marker whose tick this is: the engine finds no entity where one is ticking.
 struct World<'a, 'g>(&'a Game<'g>, Option<Marker>);
 
 impl Around for World<'_, '_> {
@@ -97,8 +91,7 @@ impl Around for World<'_, '_> {
 }
 
 impl World<'_, '_> {
-    /// Whether everyone in the group of `mark` still stands. A broken one dissolves the group
-    /// (`TileMarker.destroy`): the others notice here.
+
     fn stands(&self, mark: &Marker) -> bool {
         let Some(origin) = mark.origin else {
             return true;
@@ -118,7 +111,6 @@ impl World<'_, '_> {
     }
 }
 
-/// `Utils.getNearbyAreaProvider`: the box of a land mark beside `pos`, and that mark.
 pub fn area_beside(game: &Game, pos: [i32; 3]) -> Option<(Area, [i32; 3])> {
     let sides = [
         [1, 0, 0],
@@ -135,7 +127,6 @@ pub fn area_beside(game: &Game, pos: [i32; 3]) -> Option<(Area, [i32; 3])> {
     Some((marker::area(&World(game, None), block_pos(at)), at))
 }
 
-/// `TileMarker.removeFromWorld`: the whole group drops.
 pub fn take(game: &mut Game, pos: [i32; 3]) {
     for at in marker::remove_from_world(&World(game, None), block_pos(pos)) {
         let at = array(at);
@@ -173,7 +164,6 @@ fn look(game: &mut Game, pos: [i32; 3], searching: bool) {
     }
 }
 
-/// The path markers of this dimension that are loaded, with their states.
 pub fn paths(game: &Game) -> PathMarkers {
     let now = game.game_time();
     let here = game.level.dimension();
@@ -243,7 +233,7 @@ fn tick_path(game: &mut Game, pos: [i32; 3], nbt: &mut Compound) {
     if own != before {
         machine::store(nbt, &own);
     }
-    // One beam a pair, drawn by the lower end.
+
     let links = own.links.into_iter().flatten().filter(|&to| own.pos < to);
     let beams = links.map(|to| (pos, array(to))).collect();
     show(game, pos, nbt, &(beams, Vec::new()));
@@ -284,7 +274,7 @@ impl BlockPart for Mark {
         let clicked = SUPPORTS
             .into_iter()
             .find(|&side| game::face(side) == event.context.face);
-        // `canPlaceBlockAt`: beside no full block it can't be placed.
+
         let side = clicked
             .filter(stands)
             .or_else(|| SUPPORTS.into_iter().find(stands));
@@ -315,7 +305,7 @@ impl Mark {
         hand: Hand,
         pos: [i32; 3],
     ) -> Option<InteractionResult> {
-        // The client sends the click once for each hand, and a second one would undo the first.
+
         if hand != Hand::Main {
             return Some(InteractionResult::Success);
         }
@@ -398,7 +388,6 @@ impl BlockEntityPart for Mark {
     }
 }
 
-/// Widens the drawn box of the block entity at `pos` to hold the blocks `a` and `b`.
 pub fn reach(bounds: &mut [f32; 6], pos: [i32; 3], a: [i32; 3], b: [i32; 3]) {
     for i in 0..3 {
         bounds[i] = bounds[i].min((a[i].min(b[i]) - pos[i]) as f32);

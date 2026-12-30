@@ -1,14 +1,12 @@
-//! The three engines (`TileEngine`, `Engine`, `EngineWood`, `EngineStone`, `EngineIron`).
-
 use crate::power::{Config, Power};
 use rekkit_core::fluid::{FluidStack, FluidTank};
 use serde::{Deserialize, Serialize};
 
 pub const TANK_MB: u32 = 10_000;
 pub const MAX_HEAT: i32 = 100_000;
-/// Above this the combustion engine uses its coolant.
+
 pub const COOLANT_THRESHOLD: i32 = 49_000;
-/// How long a stopped combustion engine rests once it is cold.
+
 const PENALTY: i32 = 600;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,7 +35,6 @@ impl Kind {
         }
     }
 
-    /// What it takes from other engines.
     pub const fn config(self) -> Config {
         match self {
             Self::Wood => Config::new(1.0, 50.0, 1.0, 1_000.0),
@@ -46,7 +43,6 @@ impl Kind {
         }
     }
 
-    /// The most one stroke gives.
     const fn max_out(self) -> f32 {
         match self {
             Self::Wood => 1.0,
@@ -63,7 +59,6 @@ impl Kind {
         }
     }
 
-    /// How far the piston moves in a tick; a stroke is 1.
     pub const fn piston_speed(self, stage: Stage) -> f32 {
         let speeds = match self {
             Self::Wood => [0.01, 0.02, 0.04, 0.08],
@@ -80,7 +75,6 @@ impl Kind {
     }
 }
 
-/// What a combustion engine makes of a fluid: MJ a tick, and the ticks one mB burns.
 pub fn fuel(fluid: &str) -> Option<(f32, i32)> {
     match fluid {
         "minecraft:lava" => Some((1.0, 20)),
@@ -90,18 +84,16 @@ pub fn fuel(fluid: &str) -> Option<(f32, i32)> {
     }
 }
 
-/// The heat one mB takes away.
 pub fn coolant(fluid: &str) -> Option<f32> {
     (fluid == "minecraft:water").then_some(1.0)
 }
 
-/// Where the piston is in its stroke.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Stroke {
     #[default]
     Rest,
     Out,
-    /// Past the middle: it has pushed.
+
     Back,
 }
 
@@ -109,27 +101,27 @@ pub enum Stroke {
 pub struct Engine {
     pub kind: Kind,
     pub energy: f32,
-    /// What came in from other engines; the block entity keeps it apart, as it does the tanks.
+
     #[serde(skip)]
     pub power: Power,
     pub progress: f32,
     pub stroke: Stroke,
-    /// It has something to push into.
+
     pub active: bool,
     pub burn_time: i32,
     pub total_burn_time: i32,
-    /// MJ made this tick.
+
     pub output: f32,
     pub heat: i32,
     pub penalty: i32,
     was_lit: bool,
-    /// The fluid it is burning; it stays that one until the tank runs dry.
+
     burning: Option<String>,
     #[serde(skip, default = "tank")]
     pub fuel: FluidTank,
     #[serde(skip, default = "tank")]
     pub coolant: FluidTank,
-    /// What the clients draw the piston from.
+
     pub shown: Shown,
 }
 
@@ -137,31 +129,29 @@ fn tank() -> FluidTank {
     FluidTank::new(TANK_MB)
 }
 
-/// The piston as it was at game time `since`: enough for a client to go on by itself.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shown {
     pub since: i64,
     pub progress: f32,
-    /// 0 when it stands still.
+
     pub speed: f32,
 }
 
 impl Shown {
-    /// The progress at `now`, which may be between two ticks.
+
     pub fn at(&self, now: f64) -> f32 {
         let age = (now - self.since as f64).max(0.0) as f32;
         let progress = self.progress + age * self.speed;
         if progress < 1.0 || self.speed <= 0.0 {
             return progress.min(1.0);
         }
-        // A stroke ends in the tick that reaches 1, and the next takes a tick to begin.
+
         let end = ((1.0 - self.progress) / self.speed).ceil();
         let whole = (1.0 / self.speed).ceil() + 1.0;
         ((age - end) % whole - 1.0).max(0.0) * self.speed
     }
 }
 
-/// How far the piston stands out, in pixels (`RenderEngine.render`).
 pub fn lift(progress: f32) -> f32 {
     let part = if progress > 0.5 {
         1.0 - progress
@@ -171,35 +161,32 @@ pub fn lift(progress: f32) -> f32 {
     part * 2.0 * 7.99
 }
 
-/// What an engine sees in a tick.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Around {
     pub now: i64,
-    /// It has a redstone signal.
+
     pub lit: bool,
-    /// The least and the most the machine before it takes, if there is one.
+
     pub receiver: Option<(f32, f32)>,
-    /// How long the item in its slot burns.
+
     pub item_burn_time: i32,
 }
 
-/// What an engine does to the world in a tick.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Done {
-    /// MJ for the machine before it.
+
     pub push: f32,
-    /// It took one item of fuel.
+
     pub ate: bool,
     pub explode: bool,
-    /// The piston's speed changed.
+
     pub show: bool,
 }
 
-/// The fluid in a filled container (`LiquidContainerRegistry`): a bucket of it.
 pub fn in_container(item: &str, hot: bool) -> Option<FluidStack> {
     let fluid = match item {
         "minecraft:water_bucket" => "minecraft:water",
-        // Ice cools an engine that needs it, as a bucket of water does.
+
         "minecraft:ice" if hot => "minecraft:water",
         "minecraft:lava_bucket" => "minecraft:lava",
         "buildrust:bucket_oil" => "buildrust:oil",
@@ -210,7 +197,7 @@ pub fn in_container(item: &str, hot: bool) -> Option<FluidStack> {
 }
 
 impl Stage {
-    /// Its value of the block's `stage` property.
+
     pub const fn name(self) -> &'static str {
         match self {
             Self::Blue => "blue",
@@ -257,7 +244,6 @@ impl Engine {
         }
     }
 
-    /// Whether it smokes.
     pub fn is_burning(&self, lit: bool) -> bool {
         match self.kind {
             Kind::Wood => lit,
@@ -279,7 +265,7 @@ impl Engine {
             self.energy = (self.energy - 1.0).max(0.0);
         }
         match self.kind {
-            // Not `add`: a full redstone engine stops, it does not explode.
+
             Kind::Wood if around.lit && around.now % 20 == 0 => self.energy += 1.0,
             Kind::Iron => self.cool(around.lit),
             _ => {}
@@ -296,7 +282,6 @@ impl Engine {
         done
     }
 
-    /// Whether the clients' piston has to be told where it really is.
     fn show(&mut self, now: i64) -> bool {
         let moving = self.active || self.stroke != Stroke::Rest;
         let speed = if moving {
@@ -316,7 +301,6 @@ impl Engine {
         !same
     }
 
-    /// Adds energy; whether that blows it up.
     fn add(&mut self, mj: f32) -> bool {
         self.energy += mj;
         let explode = self.stage() == Stage::Explosion;
@@ -324,7 +308,6 @@ impl Engine {
         explode
     }
 
-    /// What one push into a machine that takes `min` to `max` carries.
     fn available(&self, (min, max): (f32, f32)) -> f32 {
         let max = max.min(self.kind.max_out());
         if self.energy < min || max < min {
@@ -421,7 +404,6 @@ impl Engine {
         }
     }
 
-    /// Fills the tank `fluid` belongs in; how many mB went in.
     pub fn fill(&mut self, fluid: FluidStack, really: bool) -> u32 {
         if self.kind != Kind::Iron {
             0

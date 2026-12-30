@@ -1,6 +1,3 @@
-//! The screen of a gate (`GuiGateInterface`, `ContainerGateInterface`). A pipe may have a screen of
-//! its own, so this one is a menu by itself.
-
 use super::pipe_filters::{behind, icon};
 use super::pipe_kit::{self, Kit};
 use bc::transport::gate::turn;
@@ -15,7 +12,6 @@ pub fn register(r: &mut dyn Registrar) {
     r.menu_part(MENU, GateMenu);
 }
 
-/// Opens the screen of the gate at `pos`; false if there is none.
 pub fn open(game: &mut Game, player: u128, pos: [i32; 3]) -> bool {
     if !pipe_kit::has_gate(game, pos) {
         return false;
@@ -37,7 +33,6 @@ pub fn open(game: &mut Game, player: u128, pos: [i32; 3]) -> bool {
     window.is_ok_and(|window| window.is_some())
 }
 
-/// The cells of the screen: for each row its trigger (0), action (1) and filter (2).
 fn cell(kit: &Kit, at: [f32; 2]) -> Option<(usize, usize)> {
     let kind = kit.gate.as_ref()?.kind;
     let inside = |cell: [f32; 2]| (0..2).all(|i| (cell[i]..=cell[i] + 16.0).contains(&at[i]));
@@ -57,7 +52,7 @@ struct GateMenu;
 
 #[mod_api::horizon_part]
 impl MenuPart for GateMenu {
-    /// The one slot a menu must have takes nothing.
+
     fn menu_slot_rules(&self, _: &dyn Host, event: &mut MenuSlotRulesEvent<'_>) {
         if event.container == MenuContainer::Main {
             event.may_place = false;
@@ -114,7 +109,7 @@ impl MenuPart for GateMenu {
         Some(Screen {
             width: SIZE[0],
             height: SIZE[1],
-            // Off the screen: the engine opens no screen with an unplaced slot.
+
             slots: vec![Some([-9999.0, -9999.0])],
             inventory_x: 8.0,
             inventory_y: 123.0,

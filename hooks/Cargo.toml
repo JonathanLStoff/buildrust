@@ -1,13 +1,10 @@
-# BuildRust's hooks against the checked-out horizon/ submodule (26.4.1). See planning/horizon-26.4.1.md.
 [package]
 name = "rekkit-buildrust-hooks"
 version = "0.1.0"
 edition = "2024"
 publish = false
 authors = ["Jonathan Stoff (@JonathanLStoff)", "SpaceToad (BuildCraft)", "Rekkit Contributors"]
-repository = "https://github.com/JonathanLStoff/buildrust"
-
-[lib]
+repository = "https://github.com/JonathanLStoff/buildrust"[lib]
 name = "buildrust_hooks"
 path = "src/lib.rs"
 

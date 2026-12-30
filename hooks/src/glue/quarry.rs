@@ -1,5 +1,3 @@
-//! The quarry (`TileQuarry`, `EntityMechanicalArm`).
-
 use super::after::{self, Left};
 use super::ground::{can_change, hand_over, is_soft};
 use super::kept::Kept;
@@ -14,7 +12,7 @@ use rekkit_hooks::{Game, machine};
 use std::sync::OnceLock;
 
 const QUARRY: &str = "buildrust:quarry";
-/// Forge's `maximumChunksPerTicket`.
+
 const CHUNKS: i32 = 25;
 const DRILL: &str = "buildrust:block/blocks_033";
 const DRILL_HEAD: &str = "buildrust:block/blocks_042";
@@ -60,7 +58,6 @@ impl Around for World<'_, '_> {
     }
 }
 
-/// The chunks of the quarry and its box (`forceChunkLoading`).
 fn chunks(pos: [i32; 3], area: Area) -> Vec<[i32; 2]> {
     let (low, high) = (array(area.min), array(area.max));
     let mut all = vec![[pos[0] >> 4, pos[2] >> 4]];
@@ -83,7 +80,6 @@ fn hold(game: &mut Game, pos: [i32; 3], area: Area, held: bool) {
     }
 }
 
-/// `BlockQuarry.markFrameForDecay`, and `ForgeChunkManager.releaseTicket`.
 pub fn gone(game: &mut Game, pos: [i32; 3], area: Area) {
     for at in area.frame(pos[1]) {
         if game.native_block(array(at)) == frames::FRAME {
@@ -162,7 +158,6 @@ fn tick(game: &mut Game, pos: [i32; 3], nbt: &mut Compound) {
     QUARRIES.put(level, pos, now, quarry);
 }
 
-/// `positionReached`: the block below the head, with its sound and shards.
 fn dig(game: &mut Game, pos: [i32; 3], at: [i32; 3]) {
     let stacks = game.block_drops(at);
     let level = game.level;
@@ -175,7 +170,6 @@ fn dig(game: &mut Game, pos: [i32; 3], at: [i32; 3]) {
     }
 }
 
-/// `positionReached`: the items lying round the head.
 fn sweep(game: &mut Game, pos: [i32; 3], head: [f64; 3]) {
     let (low, high) = (head.map(|c| c - 2.0), head.map(|c| c + 3.0));
     let found = game.level.entities_in(game.host, low, high);
@@ -196,7 +190,7 @@ struct QuarryBlock;
 
 #[mod_api::horizon_part]
 impl BlockPart for QuarryBlock {
-    /// It starts here so the player who placed it hears of it (`placedBy`).
+
     fn set_placed_by(&self, host: &mut dyn ServerHost, event: &mut SetPlacedByEvent<'_>) {
         let Some(player) = event.placer.and_then(|placer| placer.uuid(host)) else {
             return;
@@ -286,7 +280,7 @@ impl BlockEntityPart for QuarryBlock {
             }
             return;
         }
-        // `EntityMechanicalArm.updatePosition`, from the quarry's corner.
+
         let from = event.pos.map(|c| c as f32);
         let [x, _, z] = array(quarry.area.min).map(|c| c as f32);
         let (wide, high, deep) = quarry.area.size();

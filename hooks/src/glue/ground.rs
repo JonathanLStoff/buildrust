@@ -1,5 +1,3 @@
-//! What the diggers ask of the ground (`BlockUtil`), and where they put what they dig (`Utils`).
-
 use super::pipes::{At, next};
 use super::{is_pipe, pipe_items};
 use bc::Direction;
@@ -15,7 +13,6 @@ pub fn is_air(block: &str) -> bool {
     )
 }
 
-/// `BlockUtil.canChangeBlock`: not what can't be broken, nor oil or lava.
 pub fn can_change(game: &Game, pos: [i32; 3]) -> bool {
     let block = game.native_block(pos);
     if is_air(&block) {
@@ -29,7 +26,6 @@ pub fn can_change(game: &Game, pos: [i32; 3]) -> bool {
     hardness.is_some_and(|hardness| hardness >= 0.0)
 }
 
-/// `BlockUtil.isSoftBlock`: air, fluids, everything Forge calls `IPlantable`, snow and vines.
 pub fn is_soft(game: &Game, pos: [i32; 3]) -> bool {
     let id = game.native_block(pos);
     let plain = matches!(
@@ -65,7 +61,6 @@ pub fn is_soft(game: &Game, pos: [i32; 3]) -> bool {
     tags.into_iter().any(tagged)
 }
 
-/// `World.rand.nextInt(below)`.
 pub fn roll(game: &mut Game, below: usize) -> usize {
     let bound = below.max(1) as i32;
     let level = game.level;
@@ -73,20 +68,17 @@ pub fn roll(game: &mut Game, below: usize) -> usize {
     rolled.and_then(Result::ok).unwrap_or(0) as usize
 }
 
-/// `addToRandomInventory`, then `addToRandomPipeEntry`, then onto the block at `pos`.
 pub fn hand_over(game: &mut Game, pos: [i32; 3], stack: Stack) {
     if let Some(left) = to_neighbours(game, pos, stack) {
         spill(game, pos, &left);
     }
 }
 
-/// Into an inventory beside `pos`, else a pipe; what neither takes is returned.
 pub fn to_neighbours(game: &mut Game, pos: [i32; 3], stack: Stack) -> Option<Stack> {
     let left = to_inventory(game, pos, stack);
     left.and_then(|left| to_pipe(game, pos, left, &Direction::ALL))
 }
 
-/// `Utils.addToRandomInventory`: what did not fit comes back.
 pub fn to_inventory(game: &mut Game, pos: [i32; 3], stack: Stack) -> Option<Stack> {
     let mut stores = Vec::new();
     for side in Direction::ALL {
@@ -104,7 +96,6 @@ pub fn to_inventory(game: &mut Game, pos: [i32; 3], stack: Stack) -> Option<Stac
     game.native_insert_item(next(pos, side), game::face(side.opposite()), stack)
 }
 
-/// `Utils.addToRandomPipeEntry`, among the pipes on `sides`, those of other mods too.
 pub fn to_pipe(game: &mut Game, pos: [i32; 3], stack: Stack, sides: &[Direction]) -> Option<Stack> {
     let entry = |&side: &Direction| {
         let at = At::read(game, next(pos, side));
@@ -125,7 +116,6 @@ pub fn to_pipe(game: &mut Game, pos: [i32; 3], stack: Stack, sides: &[Direction]
     (!entered).then_some(stack)
 }
 
-/// Throws a stack up out of the block at `pos`.
 fn spill(game: &mut Game, pos: [i32; 3], stack: &Stack) {
     let Some(left) = game.engine(stack) else {
         return;

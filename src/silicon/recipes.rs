@@ -1,7 +1,3 @@
-//! What the assembly table makes (`AssemblyRecipe.assemblyRecipes`, filled by `BuildRustTransport`,
-//! `BuildRustSilicon.loadRecipes` and `ItemFacade.addFacade`).
-
-/// One recipe: it takes one of each input and `mj` of laser power.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Recipe {
     pub out: &'static str,
@@ -19,7 +15,6 @@ const fn recipe(out: &'static str, count: u32, mj: f32, inputs: &'static [&'stat
     }
 }
 
-/// `ItemFacade.addFacade`: this many structure pipes and one block make `FACADES` facades of it.
 pub const FACADE_PIPES: u32 = 3;
 pub const FACADES: u32 = 6;
 pub const FACADE_MJ: f32 = 8_000.0;

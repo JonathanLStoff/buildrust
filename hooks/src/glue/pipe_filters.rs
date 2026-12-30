@@ -1,6 +1,3 @@
-//! The filters of the diamond and emerald item pipes (`GuiDiamondPipe`, `GuiEmeraldPipe`). They
-//! are pictures of items, never real ones, so they live beside the slots a menu would hand out.
-
 use bc::Stack;
 use bc::transport::connect::{Family, Material, Pipe};
 use bc::transport::{extract, filter};
@@ -10,7 +7,6 @@ use rekkit_hooks::{bridge, game};
 
 const FILTERS: &str = "filters";
 
-/// How many filters the pipe `block` has.
 pub fn count(block: &str) -> Option<usize> {
     match Pipe::from_id(block)? {
         Pipe {
@@ -28,7 +24,7 @@ pub fn count(block: &str) -> Option<usize> {
 pub fn register(r: &mut dyn Registrar) {
     for name in ["pipe_items_diamond", "pipe_items_emerald"] {
         let block = r.block_key(&format!("buildrust:{name}"));
-        // Only there to open the screen: nothing goes in or out.
+
         r.block_container(
             &block,
             ModContainer {
@@ -42,7 +38,6 @@ pub fn register(r: &mut dyn Registrar) {
     }
 }
 
-/// The filters, as many as there are up to the last one set.
 pub fn read(nbt: &Compound) -> Vec<Option<Stack>> {
     match nbt.get(&FILTERS.into()) {
         Some(Tag::String(text)) => {
@@ -81,7 +76,6 @@ pub fn click(block: &str, at: [f32; 2]) -> Option<i32> {
     (column < 9 && slot < count(block)?).then_some(slot as i32)
 }
 
-/// A click puts one of the held item in one of the `count` cells, or empties it.
 pub fn set(nbt: &mut Compound, count: usize, slot: i32, held: Option<Stack>) -> bool {
     let Some(slot) = usize::try_from(slot).ok().filter(|&slot| slot < count) else {
         return false;
@@ -129,7 +123,6 @@ pub fn draw(host: &dyn ClientHost, event: &mut ScreenDrawV2Event<'_>) {
     }
 }
 
-/// Draws a stack at a place on the screen, as a slot would.
 pub fn icon(
     host: &dyn ClientHost,
     draw: &mut dyn DrawContext,
@@ -145,7 +138,6 @@ pub fn icon(
     }
 }
 
-/// The client's copy of the block entity a screen belongs to.
 pub fn behind(host: &dyn ClientHost, pos: Option<[i32; 3]>) -> Option<Compound> {
     let level = host.client_session().client_level()?;
     host.block_entity(level, pos?)?.data(host)

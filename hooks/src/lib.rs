@@ -1,5 +1,3 @@
-//! BuildRust on the engine: it reads the world, lets the `bc` crate decide and writes it back.
-
 mod glue;
 
 use mod_api::*;

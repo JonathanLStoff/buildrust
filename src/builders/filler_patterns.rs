@@ -1,17 +1,13 @@
-//! The filler's patterns (`FillerRegistry`, `FillerFillAll`, `FillerFlattener`, `FillerRemover`, `FillerFillWalls`, `FillerFillPyramid`, `FillerFillStairs`).
-
 use serde::{Deserialize, Serialize};
 
-/// `amq.ao` in the recipes, read as the brick block (inferred from the field, not checked in game).
 const BRICK: &str = "minecraft:bricks";
-/// `amq.P` in the recipes, read as glass (inferred from the field, not checked in game).
+
 const GLASS: &str = "minecraft:glass";
 
 const B: Option<&str> = Some(BRICK);
 const G: Option<&str> = Some(GLASS);
 const N: Option<&str> = None;
 
-/// The 3x3 shapes of `BuildRustBuilders.loadRecipes`, in the order they are registered.
 const RECIPES: [(Pattern, [Option<&str>; 9]); 6] = [
     (Pattern::FillAll, [B, B, B, B, B, B, B, B, B]),
     (Pattern::Flattener, [N, N, N, G, G, G, B, B, B]),
@@ -21,7 +17,6 @@ const RECIPES: [(Pattern, [Option<&str>; 9]); 6] = [
     (Pattern::FillStairs, [N, N, B, N, B, B, B, B, B]),
 ];
 
-/// One of the six filler patterns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Pattern {
     FillAll,
@@ -32,16 +27,15 @@ pub enum Pattern {
     FillStairs,
 }
 
-/// What the filler sees at a block.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cell {
-    /// Air.
+
     Empty,
-    /// Fluid or plant: the filler builds over it (`isSoftBlock`).
+
     Soft,
-    /// Solid and breakable.
+
     Solid,
-    /// Protected: the pattern stops (`canChangeBlock`).
+
     Unbreakable,
 }
 
@@ -51,18 +45,16 @@ impl Cell {
     }
 }
 
-/// The next thing a pattern does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
-    /// Put the stack on this soft block.
+
     Place([i32; 3]),
-    /// Break this solid block.
+
     Break([i32; 3]),
-    /// Nothing is left to do.
+
     Done,
 }
 
-/// The pattern the 3x3 grid of item ids picks (`FillerRegistry.findMatchingRecipe`); none if no shape matches.
 pub fn from_grid(grid: &[Option<&str>; 9]) -> Option<Pattern> {
     RECIPES
         .iter()
@@ -71,7 +63,7 @@ pub fn from_grid(grid: &[Option<&str>; 9]) -> Option<Pattern> {
 }
 
 impl Pattern {
-    /// `iteratePattern`: the next block of the box `area` to act on, in the original's order. `base` is the filler's own position and `at` reads a block.
+
     pub fn next(
         self,
         base: [i32; 3],
@@ -90,7 +82,6 @@ impl Pattern {
     }
 }
 
-/// `FillerPattern.fill`: the first soft block of the box in y, x, z order; none if an unbreakable block comes first.
 fn fill(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Option<[i32; 3]> {
     for y in lo[1]..=hi[1] {
         for x in lo[0]..=hi[0] {
@@ -107,7 +98,6 @@ fn fill(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Option<[i3
     None
 }
 
-/// `FillerPattern.empty`: the last solid block of the highest layer that has one, scanning down from `hi`; none if the box is clear or an unbreakable block comes first.
 fn topmost_solid(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Option<[i32; 3]> {
     for y in (lo[1]..=hi[1]).rev() {
         let mut found = None;
@@ -128,7 +118,6 @@ fn topmost_solid(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> O
     None
 }
 
-/// `FillerFillWalls.iteratePattern`: the six faces of the box, floor first.
 fn walls(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Step {
     let [x0, y0, z0] = lo;
     let [x1, y1, z1] = hi;
@@ -145,7 +134,6 @@ fn walls(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Step {
     .map_or(Step::Done, Step::Place)
 }
 
-/// `FillerFillPyramid.iteratePattern`: square rings from the filler's side inwards, one fill per ring.
 fn pyramid(base: [i32; 3], lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Step {
     let [x0, y0, z0] = lo;
     let [x1, y1, z1] = hi;
@@ -168,7 +156,6 @@ fn pyramid(base: [i32; 3], lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> 
     Step::Done
 }
 
-/// `FillerFillStairs.iteratePattern`: each layer one step narrower, set in from the side the filler is on.
 fn stairs(base: [i32; 3], lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Step {
     let [x_min, y_min, z_min] = lo;
     let [x_max, y_max, z_max] = hi;
@@ -179,7 +166,7 @@ fn stairs(base: [i32; 3], lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> C
     } else {
         (y_max, -1)
     };
-    // The side the filler is beside: west, east, north, south.
+
     let side = match base {
         [bx, _, _] if bx == x_min - 1 => Some(0),
         [bx, _, _] if bx == x_max + 1 => Some(1),
@@ -303,11 +290,10 @@ fn stairs(base: [i32; 3], lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> C
     Step::Done
 }
 
-/// `FillerFlattener.iteratePattern`: fills the lowest reachable soft block under the box, column by column; once nothing is left below, clears the solid blocks in the box up to y 256.
 fn flatten(lo: [i32; 3], hi: [i32; 3], at: &dyn Fn([i32; 3]) -> Cell) -> Step {
     let width = (hi[0] - lo[0] + 1).max(0) as usize;
     let depth = (hi[2] - lo[2] + 1).max(0) as usize;
-    // A column is blocked once a solid block stops the fill from reaching below it.
+
     let mut blocked = vec![false; width * depth];
     let mut last = None;
     for y in (0..lo[1]).rev() {

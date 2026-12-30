@@ -1,5 +1,3 @@
-//! The hopper (`TileHopper`, `RenderHopper`).
-
 use super::is_pipe;
 use super::pipes::next;
 use bc::Direction;
@@ -31,10 +29,8 @@ pub fn register(r: &mut dyn Registrar) {
     );
 }
 
-/// `ModelFrustum`: the funnel between the bin and the spout, 8 texels wide at its foot and 16 at
-/// its top, on the 64x32 `hopper_middle` texture.
 fn funnel() -> [Quad; 4] {
-    // The original widens it by a sixteenth of a texel.
+
     let edge = 0.0625;
     let foot = |x: bool, z: bool| {
         let at = |far: bool| if far { 12.0 + edge } else { 4.0 - edge };
@@ -48,7 +44,7 @@ fn funnel() -> [Quad; 4] {
         let corners = [foot(b.0, b.1), top(b.0, b.1), top(a.0, a.1), foot(a.0, a.1)];
         (corners, [left / 4.0, 8.0, left / 4.0 + 4.0, 11.5])
     };
-    // Its texture offset is 32; what runs past the edge of the texture starts over.
+
     [
         side((true, true), (true, false), 0.0),
         side((false, false), (false, true), 32.0),
@@ -119,7 +115,6 @@ impl BlockEntityPart for HopperBlock {
     }
 }
 
-/// One item down; true if one went.
 fn pour(game: &mut Game, pos: [i32; 3], entity: &mut Entity) -> bool {
     let (below, face) = (next(pos, Direction::Down), game::face(Direction::Up));
     let stacks: Vec<_> = entity

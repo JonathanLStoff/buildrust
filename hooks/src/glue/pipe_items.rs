@@ -1,5 +1,3 @@
-//! What travels in an item pipe (`PipeTransportItems`), and what the wooden and emerald pipes pull.
-
 use super::pipes::{At, pipe_at};
 use super::{burst, mj, pipe_filters, pipe_suck};
 use bc::power;
@@ -12,17 +10,14 @@ use mod_api::*;
 use rekkit_hooks::{Entity, Game, bridge, conduit, game, machine};
 use std::cell::RefCell;
 
-/// When the clients' picture of the items was taken.
 const AT: &str = "at";
-/// The game time of the pipe's last `doWork` (`SafeTimeTracker`), as a long.
+
 const PULLED: &str = "pulled";
 
-/// Whether the pipe has anything to do.
 pub fn busy(nbt: &Compound) -> bool {
     nbt.contains_key(&"state".into()) || mj::load(nbt).stored > 0.0
 }
 
-/// Puts `stack` into the item pipe at `pos` through its face `from`; false if there is none.
 pub fn enter(
     game: &mut Game,
     pos: [i32; 3],
@@ -45,7 +40,6 @@ pub fn enter(
     entered.is_some()
 }
 
-/// The pipe's neighbours, as an item in it sees them.
 struct Beside<'a, 'g> {
     game: RefCell<&'a mut Game<'g>>,
     at: &'a At,
@@ -82,7 +76,7 @@ impl Around for Beside<'_, '_> {
     }
 
     fn random(&mut self, below: u32) -> u32 {
-        // SplitMix64, seeded with the time and the place.
+
         self.roll = self.roll.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mixed = (self.roll ^ self.roll >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         let mixed = (mixed ^ mixed >> 27).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -120,13 +114,12 @@ pub fn tick(game: &mut Game, at: &At, entity: &mut Entity) {
     }
     machine::store(&mut entity.nbt, &items);
     entity.nbt.insert(AT.into(), Tag::Long(now));
-    // Clients move the items on by themselves; they need to hear only of a new one.
+
     if new || back {
         game.sync(at.pos);
     }
 }
 
-/// `handleTileReached`: into the next pipe or inventory. True if something came back.
 fn leave(
     game: &mut Game,
     at: &At,
@@ -156,7 +149,6 @@ fn leave(
     }
 }
 
-/// `PipeItemsWood.doWork`: a pull for the MJ that came in, 1 MJ an item.
 fn pull(game: &mut Game, at: &At, entity: &mut Entity, items: &mut ItemPipe) {
     use Material::{Emerald, Obsidian, Wood};
     if !matches!(at.pipe.material, Wood | Emerald | Obsidian) {
@@ -166,7 +158,7 @@ fn pull(game: &mut Game, at: &At, entity: &mut Entity, items: &mut ItemPipe) {
         return;
     };
     let mut power = mj::load(&entity.nbt);
-    // `doWork` runs once per latency, and only when the MJ is there (`PowerProvider.update`).
+
     let mut last = match entity.nbt.get(&PULLED.into()) {
         Some(Tag::Long(last)) => *last,
         _ => 0,
@@ -215,7 +207,6 @@ fn pull(game: &mut Game, at: &At, entity: &mut Entity, items: &mut ItemPipe) {
     mj::store(&mut entity.nbt, &power);
 }
 
-/// What the clients draw the items from.
 pub fn sent(nbt: &Compound, sent: &mut Compound) {
     for key in ["state", AT] {
         if let Some(tag) = nbt.get(&key.into()) {
@@ -224,14 +215,12 @@ pub fn sent(nbt: &Compound, sent: &mut Compound) {
     }
 }
 
-/// The items on their way through it.
 pub fn held(nbt: &Compound) -> Vec<String> {
     let items = machine::load::<ItemPipe>(nbt).unwrap_or_default().items;
     let ids = items.iter().map(|item| item.stack.item_id.to_string());
     ids.collect()
 }
 
-/// `dropContents`: what was on its way when the pipe was broken.
 pub fn drops(nbt: &Compound) -> Vec<ItemStack> {
     let items = machine::load::<ItemPipe>(nbt).unwrap_or_default().items;
     let stacks = items.iter().map(|item| bridge::engine_stack(&item.stack));
@@ -240,7 +229,6 @@ pub fn drops(nbt: &Compound) -> Vec<ItemStack> {
         .collect()
 }
 
-/// `RenderPipe.renderSolids`: the items, moved on by the time since the picture was taken.
 pub fn draw(host: &dyn ClientHost, nbt: &Compound, draw: &mut dyn BlockEntityDrawContext) {
     let (Some(items), Some(Tag::Long(at))) = (machine::load::<ItemPipe>(nbt), nbt.get(&AT.into()))
     else {
@@ -269,7 +257,7 @@ pub fn draw(host: &dyn ClientHost, nbt: &Compound, draw: &mut dyn BlockEntityDra
             continue;
         };
         draw.push();
-        // On the floor of the pipe; the ground pose lifts an item by two texels.
+
         draw.translate([0, 1, 2].map(|i| {
             let middle = if i == 1 { 0.4 - 2.5 / 16.0 } else { 0.5 };
             middle + place[i] as f32 * out

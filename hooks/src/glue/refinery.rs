@@ -1,5 +1,3 @@
-//! The refinery (`TileRefinery`, `RenderRefinery`, `GuiRefinery`).
-
 use super::{facing, is_pipe, is_wrench, label, mj, named, pipe_filters};
 use bc::Direction;
 use bc::energy::engine::in_container;
@@ -11,14 +9,14 @@ use rekkit_hooks::page::{LABEL, Page, fluid_sprite};
 use rekkit_hooks::{Game, machine};
 
 const REFINERY: &str = "buildrust:refinery";
-/// What the clients draw, and when that was.
+
 const SHOWN: &str = "shown";
 const AT: &str = "at";
-/// `updateNetworkTime.markTimeIfDelay(2 * updateFactor)`.
+
 const SHOW_EVERY: i64 = 20;
 const SIZE: [f32; 2] = [175.0, 207.0];
 const WHITE: u32 = 0x00FF_FFFF;
-/// The two filters and what they make.
+
 const CELLS: [[f32; 2]; 3] = [[38.0, 54.0], [126.0, 54.0], [82.0, 54.0]];
 
 pub fn register(r: &mut dyn Registrar) {
@@ -39,7 +37,7 @@ pub fn register(r: &mut dyn Registrar) {
         at.side?;
         Some(Box::new(Filtered(at)))
     });
-    // Only there to open the screen: its filters are fluids, not items.
+
     r.block_container(
         &block,
         ModContainer {
@@ -52,7 +50,6 @@ pub fn register(r: &mut dyn Registrar) {
     );
 }
 
-/// Its tanks, the first two behind their filters.
 struct Filtered(BlockSide);
 
 impl Filtered {
@@ -118,7 +115,7 @@ struct RefineryBlock;
 
 #[mod_api::horizon_part]
 impl BlockPart for RefineryBlock {
-    /// A wrench turns it, a full bucket fills it, anything else opens its screen.
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,
@@ -153,7 +150,6 @@ impl BlockPart for RefineryBlock {
     }
 }
 
-/// The state with its tanks and its power, which other mods reach apart from it.
 fn load(nbt: &Compound) -> Refinery {
     let mut state: Refinery = machine::load(nbt).unwrap_or_default();
     state.ingredient1 = machine::tank(nbt, 0, TANK_MB);
@@ -172,7 +168,6 @@ fn store(nbt: &mut Compound, state: &Refinery) {
     mj::store(nbt, &state.power);
 }
 
-/// Copies the state for the clients if it changed since the last copy.
 fn show(game: &mut Game, pos: [i32; 3], nbt: &mut Compound) {
     let state = nbt.get(&"state".into()).cloned();
     if let Some(state) = state.filter(|state| nbt.get(&SHOWN.into()) != Some(state)) {
@@ -232,7 +227,7 @@ impl BlockEntityPart for RefineryBlock {
     fn block_entity_submit(&self, host: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let mut state = shown(&event.entity.nbt).unwrap_or_default();
         if let Some(Tag::Long(at)) = event.entity.nbt.get(&AT.into()) {
-            // At rest after one round of slowing down.
+
             for _ in 0..(event.draw.game_time() - at).clamp(0, 400) {
                 state.simple_animation();
             }
@@ -294,7 +289,6 @@ impl BlockEntityPart for RefineryBlock {
         Some(cell as i32)
     }
 
-    /// A click with a full bucket sets the filter; there is no way to clear one, as in the original.
     fn menu_button(&self, host: &mut dyn ServerHost, event: &mut MenuButtonEvent<'_>) {
         let Some(mut game) = Game::new(host) else {
             return;

@@ -1,5 +1,3 @@
-//! Waterproof pipes in the world (`PipeTransportLiquids`, `PipeLiquidsWood`).
-
 use super::mj;
 use super::pipes::{At, pipe_at};
 use bc::transport::connect::{Family, Material};
@@ -12,14 +10,12 @@ use rekkit_hooks::page::fluid_sprite;
 use rekkit_hooks::{Entity, Game, game, machine};
 use std::cell::RefCell;
 
-/// `renderCache`: the fluid and the mB the clients draw in each section, sides first.
 const SHOWN: &str = "liquid";
-/// `tracker.markTimeIfDelay(updateFactor)`.
+
 const SHOW_EVERY: i64 = 10;
 
 type Shown = (String, [u32; 7]);
 
-/// The fluid in it.
 pub fn held(nbt: &Compound) -> Option<String> {
     read(nbt).map(|(fluid, _)| fluid)
 }
@@ -38,7 +34,6 @@ impl Around for Beside<'_, '_> {
         self.at.joins(side)
     }
 
-    /// Every pipe's `inputOpen` is true.
     fn open(&self, side: Direction) -> bool {
         self.at.joins(side)
     }
@@ -56,7 +51,6 @@ impl Around for Beside<'_, '_> {
     }
 }
 
-/// What the neighbour on `side` takes, or would take.
 fn fill(game: &mut Game, at: &At, side: Direction, fluid: &str, mb: u32, commit: bool) -> u32 {
     let (to, from) = (at.beside(side), side.opposite());
     match pipe_at(game, to) {
@@ -66,7 +60,6 @@ fn fill(game: &mut Game, at: &At, side: Direction, fluid: &str, mb: u32, commit:
     }
 }
 
-/// Into the pipe at `pos` through its face `from`; what it takes, or would take.
 fn pour(
     game: &mut Game,
     pos: [i32; 3],
@@ -92,8 +85,6 @@ fn pour(
     taken.unwrap_or(0)
 }
 
-/// What a machine pushes into the pipe at `pos` through its face `from`: what it took.
-/// Sandstone takes from pipes only.
 pub fn push(game: &mut Game, pos: [i32; 3], from: Direction, fluid: &str, mb: u32) -> u32 {
     match pipe_at(game, pos) {
         Some(pipe) if pipe.family == Family::Liquids && pipe.material != Material::Sandstone => {
@@ -110,7 +101,6 @@ fn setup(at: &At) -> Setup {
     }
 }
 
-/// The game time of the pipe's last `doWork` (`SafeTimeTracker`), as a long.
 const PULLED: &str = "pulled";
 
 pub fn tick(game: &mut Game, at: &At, entity: &mut Entity) {
@@ -122,7 +112,7 @@ pub fn tick(game: &mut Game, at: &At, entity: &mut Entity) {
         power::config(at.pipe.id()).filter(|_| liquid_kinds::pulls(setup.material))
     {
         let mut power = mj::load(&entity.nbt);
-        // `doWork` runs once per latency, and only when the MJ is there (`PowerProvider.update`).
+
         let mut last = match entity.nbt.get(&PULLED.into()) {
             Some(Tag::Long(last)) => *last,
             _ => 0,
@@ -160,7 +150,6 @@ pub fn tick(game: &mut Game, at: &At, entity: &mut Entity) {
     }
 }
 
-/// `computeLiquidUpdate`: the shown amounts creep to the real ones, a fifth of the way each time.
 fn show(game: &mut Game, pos: [i32; 3], entity: &mut Entity, state: &LiquidPipe) {
     let before = read(&entity.nbt);
     let old = before.as_ref().map_or([0; 7], |(_, mb)| *mb);
@@ -206,13 +195,12 @@ pub fn sent(nbt: &Compound, sent: &mut Compound) {
     }
 }
 
-/// `RenderPipe.renderLiquids`.
 pub fn draw(nbt: &Compound, draw: &mut dyn BlockEntityDrawContext) {
     let Some((fluid, shown)) = read(nbt) else {
         return;
     };
     let (sprite, tint) = fluid_sprite(&fluid);
-    // `getDisplayLiquidLists`: forty stages, the last one never reached.
+
     let part = |mb: u32| (mb * 39 / CAPACITY_MB) as f32 / 40.0;
     let level = |low: [f32; 3], high: [f32; 3], part: f32| {
         let top = low[1] + 0.48 * part;

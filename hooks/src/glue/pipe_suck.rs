@@ -1,5 +1,3 @@
-//! The obsidian pipe picking things up from the ground (`PipeItemsObsidian`).
-
 use super::pipes::At;
 use bc::Stack;
 use bc::power::{Config, Power};
@@ -10,7 +8,6 @@ use rekkit_hooks::{Game, bridge};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
 
-/// `entitiesDropped`: what each pipe dropped itself lately, and leaves on the ground.
 static DROPPED: Mutex<BTreeMap<[i32; 3], VecDeque<EntityRef>>> = Mutex::new(BTreeMap::new());
 
 pub fn forget(pos: [i32; 3]) {
@@ -36,7 +33,6 @@ pub fn drop_item(game: &mut Game, pos: [i32; 3], stack: &Stack) {
     }
 }
 
-/// What touches the pipe comes in for nothing; its MJ pulls the nearest thing in front of its mouth.
 pub fn tick(game: &mut Game, at: &At, config: &Config, power: &mut Power, items: &mut ItemPipe) {
     let Some(mouth) = suck::mouth(at.joined) else {
         return;
@@ -73,7 +69,6 @@ fn is_own(pos: [i32; 3], entity: EntityRef) -> bool {
     dropped.is_ok_and(|all| all.get(&pos).is_some_and(|own| own.contains(&entity)))
 }
 
-/// `canSuck` and `pullItemIntoPipe`: a dropped item or an arrow.
 fn pull(
     game: &mut Game,
     at: &At,
@@ -128,7 +123,6 @@ fn is_arrow(game: &Game, entity: EntityRef) -> bool {
     kind.is_some_and(|kind| kind.id(game.host) == "minecraft:arrow")
 }
 
-/// An item out of a chest minecart in front of the mouth, for 1 MJ.
 fn unload(
     game: &mut Game,
     cart: EntityRef,

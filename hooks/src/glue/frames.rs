@@ -1,5 +1,3 @@
-//! The quarry's frame (`BlockFrame`): it joins as a pipe does, and decays once its quarry is gone.
-
 use super::label;
 use super::pipes::next;
 use bc::factory::frame;
@@ -13,7 +11,6 @@ pub fn register(r: &mut dyn Registrar) {
     r.block_part(frame, FrameBlock);
 }
 
-/// `Utils.checkLegacyPipesConnections`: frames join frames.
 pub fn place(game: &mut Game, pos: [i32; 3]) {
     game.set_block(pos, FRAME);
     for side in bc::Direction::ALL {

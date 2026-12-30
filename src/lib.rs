@@ -1,5 +1,3 @@
-//! BuildRust's rules without the engine: `hooks/` calls them on the world.
-
 pub mod builders;
 pub mod energy;
 pub mod factory;

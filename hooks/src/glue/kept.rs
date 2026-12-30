@@ -1,5 +1,3 @@
-//! What a machine works out and does not save (`visitList`, `blocksToPump`), kept while it ticks.
-
 use mod_api::{DimensionKey, LevelRef};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -13,15 +11,12 @@ impl<T> Kept<T> {
         Self(LazyLock::new(Mutex::default))
     }
 
-    /// What was put here in the tick before `now`. Anything older is of a machine that stopped
-    /// ticking since, maybe in another world, and starts over from its saved state.
     pub fn take(&self, level: LevelRef, pos: [i32; 3], now: i64) -> Option<T> {
         let mut machines = self.0.lock().ok()?;
         let (at, machine) = machines.remove(&(level.dimension(), pos))?;
         (at == now - 1).then_some(machine)
     }
 
-    /// Reads what another machine put here in this tick or the one before.
     pub fn look<R>(
         &self,
         level: LevelRef,
@@ -34,7 +29,6 @@ impl<T> Kept<T> {
         (now - 1..=now).contains(at).then(|| read(machine))
     }
 
-    /// The saved state of the machine was changed: read it again.
     pub fn forget(&self, level: LevelRef, pos: [i32; 3]) {
         if let Ok(mut machines) = self.0.lock() {
             machines.remove(&(level.dimension(), pos));

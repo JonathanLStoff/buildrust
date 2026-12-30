@@ -1,7 +1,3 @@
-//! The autocrafting table (`TileAutoWorkbench`, `GuiAutoCrafting`): a 3x3 recipe grid that keeps no
-//! materials. Its grid's items are the template; the ingredients come from the neighbouring
-//! inventories.
-
 use super::is_pipe;
 use super::pipe_filters;
 use super::pipes::next;
@@ -14,13 +10,13 @@ use rekkit_hooks::{Entity, Game, Stack, bridge, game};
 
 const BENCH: &str = "buildrust:auto_workbench";
 const SIZE: [f32; 2] = [176.0, 166.0];
-/// The product is the tenth slot: the crafted-ahead output that pipes pull from.
+
 const OUTPUT: usize = GRID;
-/// What the game's own menu for it holds; those after the output are never shown or reached.
+
 const SLOTS: usize = 18;
-/// What the clients show: the product the grid makes, while its output is empty.
+
 const SHOWN: &str = "shown";
-/// The probe order of `getNearbyItem`.
+
 const PROBE: [Direction; 6] = [
     Direction::West,
     Direction::East,
@@ -30,7 +26,6 @@ const PROBE: [Direction; 6] = [
     Direction::South,
 ];
 
-/// The product's item, count and extra data.
 type Made = (String, u32, Option<String>);
 
 pub fn register(r: &mut dyn Registrar) {
@@ -56,7 +51,6 @@ pub fn register(r: &mut dyn Registrar) {
     );
 }
 
-/// The stacks of the block entity's slots, as the rules see them.
 fn slots(game: &Game, entity: &Entity) -> Vec<Option<Item>> {
     entity
         .items
@@ -74,8 +68,6 @@ fn write(game: &Game, entity: &mut Entity, own: &[Option<Item>]) {
     }
 }
 
-/// `TileAutoWorkbench.getNearbyItem`: what the inventory on `side` holds; a pipe or another table
-/// holds nothing for it.
 fn neighbour(game: &mut Game, pos: [i32; 3], side: Direction) -> Vec<Option<Item>> {
     let at = next(pos, side);
     let block = game.native_block(at);
@@ -91,8 +83,6 @@ fn neighbour(game: &mut Game, pos: [i32; 3], side: Direction) -> Vec<Option<Item
         .collect()
 }
 
-/// `extractItem(false, ...)`, ahead of a pull: when the output is empty, the grid's recipe is made
-/// from the grid and the neighbours and put in the output, for the pipes to take.
 fn craft_ahead(game: &mut Game, pos: [i32; 3], own: &mut [Option<Item>]) {
     let grid: Vec<Option<Item>> = own[..GRID].to_vec();
     let views: Vec<Vec<Option<Item>>> = PROBE
@@ -147,7 +137,6 @@ fn craft_ahead(game: &mut Game, pos: [i32; 3], own: &mut [Option<Item>]) {
     own[OUTPUT] = Some(bridge::stack(&made));
 }
 
-/// One item less; an empty slot is cleared.
 fn take_one(slot: &mut Option<Item>) {
     if let Some(stack) = slot.as_mut() {
         stack.count = stack.count.saturating_sub(1);
@@ -157,7 +146,6 @@ fn take_one(slot: &mut Option<Item>) {
     }
 }
 
-/// What the grid makes from its own items, for the screen.
 fn preview(game: &mut Game, pos: [i32; 3], nbt: &mut Compound, grid: &[Option<Item>]) {
     let cells: Vec<Option<Stack>> = grid
         .iter()
@@ -184,7 +172,6 @@ fn work(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
     write(game, entity, &own);
 }
 
-/// Tells the clients what the screen shows; they are sent again only when it changes.
 fn show<T: serde::Serialize>(game: &mut Game, pos: [i32; 3], nbt: &mut Compound, what: &T) {
     let Ok(text) = ::serde_json::to_string(what) else {
         return;

@@ -1,5 +1,3 @@
-//! Markers, the filler, blueprints and the builder.
-
 pub mod architect;
 pub mod builder;
 pub mod filler;

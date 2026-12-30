@@ -1,5 +1,3 @@
-//! The builder and the architect table (`TileBuilder`, `TileArchitect`, `GuiBuilder`, `GuiTemplate`).
-
 use super::ground::{can_change, is_soft};
 use super::kept::Kept;
 use super::markers::{area_beside, array, block_pos, paths, reach, take};
@@ -18,21 +16,19 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The builder's blueprint, then its materials.
 const MATERIALS: usize = 27;
-/// The missing blocks the builder's screen has room for.
+
 const NEEDS: usize = 28;
 const NEEDS_EVERY: i64 = 20;
 const NEEDS_SHOWN: &str = "needs";
-/// The block the robot works on, for its beam.
+
 const TARGET: &str = "target";
-/// The architect's button numbers are the characters typed.
+
 const NAME_LENGTH: usize = 14;
 const SIZE: [f32; 2] = [176.0, 225.0];
 
 static SITES: Kept<Site> = Kept::new();
 
-/// Registers a block with its own screen over `own` slots; `menu` is what the game's own menu for it holds.
 pub fn screen_block<P: BlockPart + BlockEntityPart + Copy>(
     r: &mut dyn Registrar,
     name: &str,
@@ -57,7 +53,6 @@ pub fn screen_block<P: BlockPart + BlockEntityPart + Copy>(
     entity
 }
 
-/// A screen with its slots at `places` and the player's from `below` down.
 pub fn screen(size: [f32; 2], places: &[[f32; 2]], menu: usize, below: f32) -> Screen {
     let mut slots: Vec<_> = places.iter().copied().map(Some).collect();
     slots.resize(menu, None);
@@ -72,7 +67,6 @@ pub fn screen(size: [f32; 2], places: &[[f32; 2]], menu: usize, below: f32) -> S
     }
 }
 
-/// These tags of a block entity, for the clients.
 pub fn sent(nbt: &Compound, keys: &[&str]) -> Compound {
     let mut sent = Compound::default();
     for &key in keys {
@@ -89,7 +83,6 @@ pub fn register(r: &mut dyn Registrar) {
     screen_block(r, "architect_table", 2, 9, ArchitectBlock);
 }
 
-/// A click with a wrench turns the block, one with a pipe places it.
 fn click(host: &mut dyn ServerHost, event: &UseItemOnEvent<'_>) -> Option<InteractionResult> {
     let (click, held) = (event.click, event.click.stack?);
     let mut game = Game::new(host)?.with_player(click.player, Some(held));
@@ -107,7 +100,7 @@ fn click(host: &mut dyn ServerHost, event: &UseItemOnEvent<'_>) -> Option<Intera
 struct World<'a, 'g> {
     game: &'a Game<'g>,
     at: [i32; 3],
-    /// The blocks of the box as `bpt_blocks::scan` read them, for a blueprint about to be written.
+
     scanned: HashMap<[i32; 3], Block>,
 }
 
@@ -170,7 +163,6 @@ impl builder::Around for World<'_, '_> {
     }
 }
 
-/// `TileBuilder.initialize`: the path of a path marker next to the builder, whose markers drop.
 fn path_beside(game: &mut Game, pos: [i32; 3]) -> Vec<[i32; 3]> {
     let markers = paths(game);
     let beside = |mark: &&bc::BlockPos| (0..3).all(|i| (array(**mark)[i] - pos[i]).abs() <= 1);
@@ -295,7 +287,6 @@ fn corners((min, max): Corners) -> Area {
     }
 }
 
-/// The striped edges of the box a machine works on.
 fn outline(event: &mut BlockEntitySubmitEvent<'_>, area: Corners) {
     for (a, b) in marker::box_lines(corners(area)) {
         beams::line(event.draw, beams::STRIPES, event.pos, array(a), array(b));
@@ -341,8 +332,6 @@ impl BlockEntityPart for BuilderBlock {
         }
     }
 
-    /// The box and the beam to the block being worked on.
-    /// shortcut: the robot stays in the middle of the box; make it an entity to have it wander.
     fn block_entity_submit(&self, _: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let seen: Option<Seen> = machine::get(&event.entity.nbt, TARGET);
         let Some((Some(area), target)) = seen else {
@@ -396,10 +385,8 @@ impl BlockEntityPart for BuilderBlock {
     }
 }
 
-/// The builder's box and the block it works on, as the clients get them.
 type Seen = (Option<Corners>, Option<[i32; 3]>);
 
-/// The architect with the number it last wrote (`lastBptId`).
 type Table = (Architect, u32);
 
 fn compute(game: &mut Game, pos: [i32; 3], entity: &mut Entity) {
@@ -512,7 +499,6 @@ impl BlockEntityPart for ArchitectBlock {
         Some(screen([175.0, SIZE[1]], &places, 9, 84.0))
     }
 
-    /// A click on the name starts typing it, the next one stops.
     fn screen_click(&self, host: &dyn ClientHost, event: &mut ScreenClickEvent<'_>) -> Option<i32> {
         let [x, y] = event.at;
         let mut typing = TYPING.lock().ok()?;
@@ -525,7 +511,6 @@ impl BlockEntityPart for ArchitectBlock {
         None
     }
 
-    /// `handleClientInput`.
     fn menu_button(&self, host: &mut dyn ServerHost, event: &mut MenuButtonEvent<'_>) {
         let typed = u32::try_from(event.context.id)
             .ok()
@@ -558,7 +543,7 @@ impl BlockEntityPart for ArchitectBlock {
         page.part([79.0, 34.0], [176.0, 14.0], [done + 1.0, 16.0]);
         page.title("Architect Table", 175.0, 6.0);
         page.text("Inventory", [8.0, SIZE[1] - 152.0], LABEL);
-        // The original's cursor: on for 0.4 seconds, off for 0.4.
+
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let on = now.is_ok_and(|now| now.as_millis() / 100 % 8 >= 4);
         let cursor = if typing && on { "|" } else { "" };
@@ -566,7 +551,6 @@ impl BlockEntityPart for ArchitectBlock {
     }
 }
 
-/// The name being typed on this client, and the characters not yet sent.
 #[derive(Default)]
 struct Typing {
     at: Option<[i32; 3]>,
@@ -579,13 +563,12 @@ static TYPING: Mutex<Typing> = Mutex::new(Typing {
 });
 
 impl Typing {
-    /// Whether the screen that is open is the one being typed in.
+
     fn open(&self, host: &dyn ClientHost) -> bool {
         self.at.is_some() && self.at == host.screen_pos()
     }
 }
 
-/// A key on any screen; true if the name took it.
 pub fn key(host: &dyn ClientHost, key: &str) -> bool {
     let Ok(mut typing) = TYPING.lock() else {
         return false;
@@ -601,7 +584,6 @@ pub fn key(host: &dyn ClientHost, key: &str) -> bool {
     true
 }
 
-/// A character on any screen; true if the name took it.
 pub fn typed(host: &dyn ClientHost, c: char) -> bool {
     let Ok(mut typing) = TYPING.lock() else {
         return false;
@@ -613,7 +595,6 @@ pub fn typed(host: &dyn ClientHost, c: char) -> bool {
     open
 }
 
-/// Sends what was typed since the last tick.
 pub fn send(host: &mut dyn ClientHost) {
     let keys = match TYPING.lock() {
         Ok(mut typing) if !typing.keys.is_empty() => std::mem::take(&mut typing.keys),

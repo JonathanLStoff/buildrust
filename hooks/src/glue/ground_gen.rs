@@ -1,6 +1,3 @@
-//! The oil and the eternal springs of new chunks (`OilPopulate`, `SpringPopulate`), how oil looks, and the spring
-//! block (`BlockSpring`).
-
 use super::markers::array;
 use bc::BlockPos as At;
 use bc::oil::populate::{self, Biome, Kind, Place, Rolls, Terrain};
@@ -46,9 +43,6 @@ struct Blocks {
     air: BlockKey,
 }
 
-/// The world around the chunk being made.
-/// shortcut: a feature reaches one chunk to each side, so the pool of a large deposit (up to 39 blocks) stops 24 from
-/// its middle; place it from a later tick if that shows.
 struct Ground<'a>(RefCell<&'a mut dyn FeatureContext>);
 
 impl Terrain for Ground<'_> {
@@ -58,7 +52,7 @@ impl Terrain for Ground<'_> {
 
     fn kind_at(&self, pos: At) -> Kind {
         let mut world = self.0.borrow_mut();
-        // Reading outside the region would end the feature.
+
         if !world.ensure_can_write(array(pos)) {
             return Kind::Other;
         }
@@ -81,7 +75,6 @@ impl Terrain for Ground<'_> {
     }
 }
 
-/// What the original's checks see in a block; the kinds of stone, dirt and sand it didn't know count as those it did.
 fn kind(block: &str) -> Kind {
     match block {
         OIL => return Kind::OilStill,
@@ -117,7 +110,6 @@ impl Rolls for Dice<'_, '_> {
     }
 }
 
-/// Sets the blocks the rules decided on, in their order.
 fn build(world: &mut dyn FeatureContext, blocks: Blocks, places: &[Place]) -> bool {
     for place in places {
         let block = match place.block {
@@ -144,7 +136,7 @@ impl FeatureType for Oil {
         [x, _, z]: [i32; 3],
     ) -> Result<bool, FeatureError> {
         let ground = Ground(RefCell::new(&mut *world));
-        // The middle of the chunk, not its corner: as far from every edge of the region.
+
         let places = populate::oil(&ground, &mut Dice(&ground), x + 8, z + 8);
         Ok(build(world, self.0, &places))
     }
@@ -173,7 +165,7 @@ struct SpringBlock {
 }
 
 impl SpringBlock {
-    /// `BlockSpring.assertSpring`: air above it becomes water.
+
     fn flow(&self, level: &mut dyn LevelWriteHost, pos: BlockPos) {
         let above = [pos.x, pos.y + 1, pos.z];
         let states = level.block_states();

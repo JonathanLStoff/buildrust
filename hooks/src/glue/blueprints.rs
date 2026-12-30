@@ -1,6 +1,3 @@
-//! The blueprints of the world, in a folder of its own beside the level (`BptRootIndex`), the items that name them
-//! (`ItemBptBase`), and the library (`BlockBlueprintLibrary`, `GuiBlueprintLibrary`).
-
 use super::pipe_filters::behind;
 use bc::builders::architect::Blueprint;
 use bc::builders::library::{self, Act, Button, JOB_TICKS, Library, NAME_CHARS, Shelf};
@@ -13,19 +10,17 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 pub const TEMPLATE: &str = "buildrust:template";
 pub const BLUEPRINT: &str = "buildrust:blueprint";
-/// A written item's custom data: its blueprint's number (the original's item damage) and name.
+
 const NUMBER: &str = "bpt";
 const NAME: &str = "BptName";
 const SIZE: [f32; 2] = [176.0, 225.0];
 
-/// The blueprints read so far; one never changes once it has a number.
 static READ: LazyLock<Mutex<HashMap<u32, Arc<Blueprint>>>> = LazyLock::new(Mutex::default);
 
 pub fn register(r: &mut dyn Registrar) {
     super::builders::screen_block(r, "blueprint_library", 4, 9, LibraryBlock);
 }
 
-/// The world is closed: the next one has blueprints of its own.
 pub fn stopped() {
     if let Ok(mut read) = READ.lock() {
         read.clear();
@@ -36,7 +31,6 @@ fn file(game: &Game, name: &str) -> Option<PathBuf> {
     Some(game.host.world_dir()?.join("buildrust").join(name))
 }
 
-/// Writes a file whole or not at all.
 fn save(game: &Game, name: &str, what: &impl serde::Serialize) -> bool {
     let write = |path: PathBuf| -> std::io::Result<()> {
         std::fs::create_dir_all(path.parent().unwrap_or(&path))?;
@@ -53,7 +47,6 @@ fn save(game: &Game, name: &str, what: &impl serde::Serialize) -> bool {
     }
 }
 
-/// None when there is a file that can't be read: it must not be written over.
 fn shelf(game: &Game) -> Option<Shelf> {
     let path = file(game, "index.json")?;
     let text = match std::fs::read(&path) {
@@ -70,7 +63,6 @@ fn shelf(game: &Game) -> Option<Shelf> {
         .ok()
 }
 
-/// `getBluePrint`; None for a blank item.
 pub fn read(game: &Game, number: u32) -> Option<Arc<Blueprint>> {
     if number == 0 {
         return None;
@@ -87,7 +79,6 @@ pub fn read(game: &Game, number: u32) -> Option<Arc<Blueprint>> {
     Some(read)
 }
 
-/// `storeBluePrint`: the new blueprint's number.
 pub fn add(game: &Game, blueprint: Blueprint) -> Option<u32> {
     let mut shelf = shelf(game)?;
     let number = shelf.store(&blueprint.name);
@@ -98,7 +89,6 @@ pub fn add(game: &Game, blueprint: Blueprint) -> Option<u32> {
     Some(number)
 }
 
-/// `getBptItemStack`.
 pub fn item(kind: &str, number: u32, name: &str) -> Stack {
     let mut data = Compound::default();
     data.insert(
@@ -118,7 +108,6 @@ pub fn item(kind: &str, number: u32, name: &str) -> Stack {
     }
 }
 
-/// The blueprint's number on an item, 0 for a blank one; None for any other item.
 pub fn number(game: &Game, stack: Option<&ItemStack>) -> Option<u32> {
     let stack = stack?;
     if !matches!(game.item_id(stack.item()).as_str(), TEMPLATE | BLUEPRINT) {
@@ -128,7 +117,6 @@ pub fn number(game: &Game, stack: Option<&ItemStack>) -> Option<u32> {
     Some(number.and_then(|n| n.parse().ok()).unwrap_or(0))
 }
 
-/// `ItemBptBase.addInformation`.
 pub fn tooltip(id: &str, stack: &ItemStack) -> Option<String> {
     if !matches!(id, TEMPLATE | BLUEPRINT) {
         return None;
@@ -141,7 +129,7 @@ pub fn tooltip(id: &str, stack: &ItemStack) -> Option<String> {
 struct LibraryBlock;
 
 impl LibraryBlock {
-    /// Whether it is locked and someone else's.
+
     fn refuses(
         host: &mut dyn ServerHost,
         player: u128,

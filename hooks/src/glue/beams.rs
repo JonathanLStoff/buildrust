@@ -1,6 +1,3 @@
-//! The laser lines (`Utils.createLaser`, `RenderLaser`): thin boxes along an axis, and the beams of
-//! the laser and the path marker, drawn from the block entity that owns them.
-
 use mod_api::BlockEntityDrawContext;
 use rekkit_hooks::model_box::{ModelBox, block_box};
 
@@ -9,8 +6,6 @@ pub const RED: &str = "buildrust:block/blocks_002";
 pub const STRIPES: &str = "buildrust:block/blocks_003";
 const WHITE: u32 = 0x00FF_FFFF;
 
-/// One box of the original's `EntityBlock`, `size` blocks from `at` (from the drawing block's
-/// corner), a block of its sprite at a time.
 pub fn solid(
     draw: &mut dyn BlockEntityDrawContext,
     sprite: &str,
@@ -34,8 +29,6 @@ pub fn solid(
     }
 }
 
-/// `Utils.createLaser`: a line a tenth of a block thick between two blocks on one axis, the lower
-/// one first.
 pub fn line(
     draw: &mut dyn BlockEntityDrawContext,
     sprite: &str,
@@ -55,8 +48,6 @@ pub fn line(
     solid(draw, sprite, at, size, WHITE);
 }
 
-/// `RenderLaser`: a beam a pixel thick from `head` to `tail`, both from the drawing block's corner.
-/// `shift` is how far its sprite has run on, in pixels (`RenderEnergyLaser.displayStage`).
 pub fn beam(
     draw: &mut dyn BlockEntityDrawContext,
     sprite: &str,
@@ -74,7 +65,7 @@ pub fn beam(
     let mut done = 0.0;
     while done < long {
         let part = (long - done).min(1.0);
-        // The last piece is squeezed, sprite and all.
+
         let piece = ModelBox::new([0.0, -0.5, -0.5], [16.0, 1.0, 1.0], [shift, 0.0]);
         for (corners, uv) in piece.quads() {
             let corners = corners.map(|[x, y, z]| [x * part + done, y, z]);

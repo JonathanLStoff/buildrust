@@ -1,5 +1,3 @@
-//! What a blueprint keeps of each kind of block, what it takes to build it, and its building (`BptBlock` and its kinds).
-
 use super::ground::is_air;
 use super::{is_pipe, named, pipe_kit};
 use bc::builders::architect::Block;
@@ -9,11 +7,10 @@ use rekkit_hooks::{Game, component_text, machine};
 use std::collections::{BTreeMap, HashMap};
 
 const REFINERY: &str = "buildrust:refinery";
-/// The slots that hold a recipe or a pattern, which a blueprint copies and pays for.
+
 const GRID: usize = 9;
 const SIGN: [&str; 3] = ["front_text", "back_text", "is_waxed"];
 
-/// The block at `pos` and its state; None for air.
 pub fn read(game: &Game, pos: [i32; 3]) -> Option<Block> {
     let state = game.level.block_state(&*game.host, pos)?;
     let states = game.host.block_states();
@@ -36,7 +33,6 @@ pub fn read(game: &Game, pos: [i32; 3]) -> Option<Block> {
     })
 }
 
-/// `initializeFromWorld` for every block of the box.
 pub fn scan(game: &mut Game, (min, max): ([i32; 3], [i32; 3])) -> HashMap<[i32; 3], Block> {
     let mut found = HashMap::new();
     for x in min[0]..=max[0] {
@@ -52,7 +48,6 @@ pub fn scan(game: &mut Game, (min, max): ([i32; 3], [i32; 3])) -> HashMap<[i32; 
     found
 }
 
-/// `BptBlockCustomStack`, `BptBlockLiquid`: the item of a block whose drops are something else.
 fn made_of(block: &str) -> Option<&'static str> {
     Some(match block {
         "minecraft:stone" => "minecraft:stone",
@@ -74,7 +69,6 @@ fn has_grid(id: &str) -> bool {
     matches!(id, "buildrust:auto_workbench" | "buildrust:filler")
 }
 
-/// Notes what `block` takes and holds. A filler's box is not kept, so one that is built waits for marks of its own.
 fn keep(game: &mut Game, pos: [i32; 3], block: &mut Block) {
     if block.ignored() {
         return;
@@ -133,7 +127,6 @@ fn keep(game: &mut Game, pos: [i32; 3], block: &mut Block) {
     }
 }
 
-/// `buildBlock`: the block, its other half, and what it kept.
 pub fn build(game: &mut Game, pos: [i32; 3], block: &Block) {
     let set = |game: &mut Game, pos, change: Option<(&str, &str)>| {
         let state = block.state.iter().map(|(k, v)| (k.as_str(), v.as_str()));

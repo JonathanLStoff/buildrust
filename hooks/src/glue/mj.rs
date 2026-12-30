@@ -1,5 +1,3 @@
-//! The power a machine holds, kept apart from its state so that engines of any mod can add to it.
-
 use bc::power::{self, Power};
 use mod_api::{BlockEntityTypeKey, BlockSide, Compound, Registrar, ServerHost, Tag};
 use rekkit_hooks::Game;
@@ -8,13 +6,13 @@ use rekkit_hooks::power::{MJ, MjReceiver, MjStore};
 const STORED: &str = "mj";
 const LOST_AT: &str = "mj_lost_at";
 const SHUT: &str = "mj_shut";
-/// The quarry takes power as it does while it builds its frame.
+
 const FRAMING: &str = "mj_framing";
 
 pub fn load(nbt: &Compound) -> Power {
     let stored = match nbt.get(&STORED.into()) {
         Some(Tag::Float(bits)) => f32::from_bits(*bits),
-        // A whole number, as a placed block's NBT (`mj:200`) comes in.
+
         Some(Tag::Int(mj)) => *mj as f32,
         _ => 0.0,
     };
@@ -34,7 +32,6 @@ pub fn framing(nbt: &mut Compound, framing: bool) {
     flag(nbt, FRAMING, framing);
 }
 
-/// Whether the machine takes nothing for now (its `getPowerProvider` is null).
 pub fn shut(nbt: &mut Compound, shut: bool) {
     flag(nbt, SHUT, shut);
 }
@@ -90,7 +87,6 @@ impl MjReceiver for Machine {
     }
 }
 
-/// Lets engines and power pipes of any mod feed the blocks of `kind`.
 pub fn receives(r: &mut dyn Registrar, kind: &BlockEntityTypeKey) {
     r.block_entity_capability(&MJ, kind, |host, at| {
         let block = Game::at(host, at.level).native_block(at.pos);

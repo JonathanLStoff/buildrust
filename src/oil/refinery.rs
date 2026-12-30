@@ -1,29 +1,24 @@
-//! The refinery (`TileRefinery`): two ingredient tanks and a result tank, the oil to fuel recipe, and the animation the renderer reads.
-//! The glue applies what `tick` returns; the domain never touches a world.
-
 use crate::power::{self, Power};
 use rekkit_core::fluid::{FluidStack, FluidTank};
 use serde::{Deserialize, Serialize};
 
 const ID: &str = "buildrust:refinery";
-/// What each tank holds (`TileRefinery.LIQUID_PER_SLOT`).
+
 pub const TANK_MB: u32 = 4_000;
 const OIL: &str = "buildrust:oil";
 const FUEL: &str = "buildrust:fuel";
-/// The stage past which the animation wraps (`increaseAnimation`, `> 300`), and where it wraps to.
+
 const STAGE_LIMIT: i32 = 300;
 const STAGE_WRAP: i32 = 100;
-/// Where each drawn tank sits in the tank frame, in block units: ingredient 1, ingredient 2, result (`RenderRefinery.render`).
+
 pub const TANK_OFFSETS: [[f32; 3]; 3] = [[-0.25, 0.0, -0.25], [-0.25, 0.0, 0.25], [0.25, 0.0, 0.0]];
 
-/// A fluid and how much of it (`LiquidStack` in a recipe).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Part {
     pub fluid: &'static str,
     pub mb: u32,
 }
 
-/// One refinery recipe (`RefineryRecipe`): the ingredients, the result, the MJ per operation and the ticks between operations.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RefineryRecipe {
     pub ingredient1: Part,
@@ -33,7 +28,6 @@ pub struct RefineryRecipe {
     pub delay: i64,
 }
 
-/// The recipes the mod registers (`BuildRustEnergy.initialize`: oil 1 mB to fuel 1 mB, 12 MJ, delay 1).
 pub const RECIPES: &[RefineryRecipe] = &[RefineryRecipe {
     ingredient1: Part { fluid: OIL, mb: 1 },
     ingredient2: None,
@@ -42,7 +36,6 @@ pub const RECIPES: &[RefineryRecipe] = &[RefineryRecipe {
     delay: 1,
 }];
 
-/// The recipe the two tanks' fluids make (`RefineryRecipe.findRefineryRecipe`, `matches`).
 fn find(a: Option<&str>, b: Option<&str>) -> Option<&'static RefineryRecipe> {
     RECIPES.iter().find(|recipe| match recipe.ingredient2 {
         None => a == Some(recipe.ingredient1.fluid) || b == Some(recipe.ingredient1.fluid),
@@ -56,12 +49,10 @@ fn find(a: Option<&str>, b: Option<&str>) -> Option<&'static RefineryRecipe> {
     })
 }
 
-/// The fluid a tank holds, if any.
 fn held(tank: &FluidTank) -> Option<String> {
     tank.fluid_id().map(String::from)
 }
 
-/// Whether a tank holds at least `part` of its fluid (`containsLiquid`).
 fn holds(tank: &FluidTank, part: Part) -> bool {
     held(tank).as_deref() == Some(part.fluid) && tank.amount_mb() >= part.mb
 }
@@ -71,15 +62,15 @@ pub struct Refinery {
     pub ingredient1: FluidTank,
     pub ingredient2: FluidTank,
     pub result: FluidTank,
-    /// The fluid each ingredient tank takes; `None` takes any (`filters`).
+
     pub filters: [Option<String>; 2],
-    /// How fast the animation turns (`animationSpeed`).
+
     pub animation_speed: f32,
-    /// Where the animation is, 0 to 300 (`animationStage`).
+
     pub animation_stage: i32,
-    /// The game time of the last operation (`time`).
+
     last_work: i64,
-    /// What came in from the power network; the glue keeps it apart, as Engine does.
+
     #[serde(skip)]
     pub power: Power,
 }
@@ -91,7 +82,7 @@ impl Default for Refinery {
 }
 
 impl Refinery {
-    /// An empty refinery with no filters, its animation at rest.
+
     pub fn new() -> Self {
         Self {
             ingredient1: FluidTank::new(TANK_MB),
@@ -105,7 +96,6 @@ impl Refinery {
         }
     }
 
-    /// One tick (`TileRefinery.g`): runs the recipe the tanks hold, or winds the animation down. Returns whether it is active.
     pub fn tick(&mut self, now: i64) -> bool {
         let config = power::config(ID).expect("the refinery has a power config");
         let active = self.step(now);
@@ -121,7 +111,7 @@ impl Refinery {
             self.decrease_animation();
             return false;
         };
-        // The result tank refuses a different fluid, so a full or foreign result stops the run here.
+
         let room = self.result.fill(
             FluidStack::new(recipe.result.fluid, recipe.result.mb),
             false,
@@ -151,12 +141,10 @@ impl Refinery {
         true
     }
 
-    /// Whether either ingredient tank holds `part` (`containsInput`).
     fn contains(&self, part: Part) -> bool {
         holds(&self.ingredient1, part) || holds(&self.ingredient2, part)
     }
 
-    /// Drains `part` from the first ingredient tank that holds it (`consumeInput`).
     fn consume(&mut self, part: Part) -> bool {
         let tank = if holds(&self.ingredient1, part) {
             &mut self.ingredient1
@@ -169,26 +157,21 @@ impl Refinery {
         true
     }
 
-    /// Whether ingredient tank `slot` is open to `fluid` (`fill`): with a filter set on either, each
-    /// takes only its own.
     pub fn takes(&self, slot: usize, fluid: &str) -> bool {
         self.filters.iter().all(Option::is_none) || self.filters[slot].as_deref() == Some(fluid)
     }
 
-    /// The fluid the filters would make, shown between them (`GuiRefinery.updateSlots`).
     pub fn product(&self) -> Option<&'static str> {
         let [a, b] = &self.filters;
         find(a.as_deref(), b.as_deref()).map(|recipe| recipe.result.fluid)
     }
 
-    /// Sets the fluid an ingredient tank takes; `None` clears it (`setFilter`).
     pub fn set_filter(&mut self, slot: usize, fluid: Option<&str>) {
         if let Some(filter) = self.filters.get_mut(slot) {
             *filter = fluid.map(String::from);
         }
     }
 
-    /// The fill display stage of each drawn tank, in the order of `TANK_OFFSETS`; `None` when empty (`render`).
     pub fn fluid_stages(&self) -> [Option<usize>; 3] {
         [
             fluid_stage(self.ingredient1.amount_mb()),
@@ -197,7 +180,6 @@ impl Refinery {
         ]
     }
 
-    /// Turns the animation faster while it works (`increaseAnimation`).
     pub fn increase_animation(&mut self) {
         if self.animation_speed < 2.0 {
             self.animation_speed = 2.0;
@@ -207,7 +189,6 @@ impl Refinery {
         self.advance(self.animation_speed);
     }
 
-    /// Slows the animation down, and at rest walks the stage back to 0 (`decreaseAnimation`).
     pub fn decrease_animation(&mut self) {
         if self.animation_speed >= 1.0 {
             self.animation_speed = (f64::from(self.animation_speed) - 0.1) as f32;
@@ -217,7 +198,6 @@ impl Refinery {
         }
     }
 
-    /// The client's turn between server updates (`simpleAnimationIterate`).
     pub fn simple_animation(&mut self) {
         if self.animation_speed > 1.0 {
             self.advance(self.animation_speed);
@@ -234,7 +214,6 @@ impl Refinery {
     }
 }
 
-/// The display list index of a tank's fluid: `(int)(amount / 4000 * 99)`, `None` when empty (`render`).
 fn fluid_stage(amount: u32) -> Option<usize> {
     if amount == 0 {
         return None;
@@ -242,7 +221,6 @@ fn fluid_stage(amount: u32) -> Option<usize> {
     Some((amount as f32 / TANK_MB as f32 * 99.0) as usize)
 }
 
-/// The magnet model for an animation speed: 0 at rest up to 3 when fastest (`render`).
 pub fn magnet_model(speed: f32) -> usize {
     if speed <= 1.0 {
         0
@@ -255,7 +233,6 @@ pub fn magnet_model(speed: f32) -> usize {
     }
 }
 
-/// Where the two magnets sit in the tank frame for `stage`, in block units, as `[x, y, z]` each (`getAnimationStage` through `render`).
 pub fn magnet_offsets(stage: i32) -> [[f32; 3]; 2] {
     let anim = stage as f32;
     let (up, across) = if anim <= 100.0 {

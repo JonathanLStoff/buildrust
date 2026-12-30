@@ -1,5 +1,3 @@
-//! The builder block (`TileBuilder`) and its robot (`EntityRobot`): which blueprint goes where, and how fast.
-
 use super::architect::{Blueprint, Cell, Dir};
 use super::builder::{turns, Act, Around, Builder, Stack, STEP_MJ};
 use super::path_iterator::{bounds, Area, PathIterator};
@@ -8,22 +6,22 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 
 pub const ID: &str = "buildrust:builder";
-/// The steps the robot has waiting at most.
+
 const MAX_TARGETS: usize = 20;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Site {
-    /// The path the blueprint is built along, from the builder itself; empty without path markers.
+
     pub path: Vec<[i32; 3]>,
     pub done: bool,
-    /// The number of the blueprint in slot 0.
+
     item: Option<u32>,
-    /// The steps paid for that the robot hasn't done yet.
+
     queue: VecDeque<Act>,
     wait: usize,
-    /// The box being built, for its outline.
+
     pub area: Option<Area>,
-    /// The game time of the last step paid for (`SafeTimeTracker`): a step once per latency.
+
     #[serde(default)]
     pub work_at: i64,
     #[serde(skip)]
@@ -47,7 +45,6 @@ impl Site {
         }
     }
 
-    /// The block the robot works on.
     pub fn target(&self) -> Option<[i32; 3]> {
         match self.queue.front()? {
             Act::Break(pos) | Act::Place { pos, .. } => Some(*pos),
@@ -55,7 +52,6 @@ impl Site {
         }
     }
 
-    /// `iterateBpt`: the next blueprint along the path, or the only one.
     fn iterate(&mut self, bp: &Blueprint, at: [i32; 3], front: Dir, around: &dyn Around) {
         if self.path.len() > 1 {
             let start =
@@ -77,8 +73,6 @@ impl Site {
         }
     }
 
-    /// One tick: plans a step while there is power, and says which one the robot does now. `item` is the number and
-    /// the blueprint of what is in slot 0; the materials a step needs are taken from `stock` as it is planned.
     pub fn tick(
         &mut self,
         item: (Option<u32>, Option<&Blueprint>),
@@ -98,11 +92,11 @@ impl Site {
         let bp = item.1?;
         if !self.done && self.queue.len() < MAX_TARGETS {
             let over = self.build.as_ref().is_none_or(|build| build.done);
-            // After a reload the steps that were waiting come first: the new plan would hold them again.
+
             if over && (self.build.is_some() || self.queue.is_empty()) {
                 self.iterate(bp, at, front, around);
             }
-            // `doWork` runs once per latency, and only with the MJ for a step (`PowerProvider.update`).
+
             let ready =
                 power.stored >= STEP_MJ && power::due(&mut self.work_at, now, power::latency(ID));
             if let Some(build) = self.build.as_mut().filter(|build| !build.done && ready) {
@@ -117,7 +111,7 @@ impl Site {
         if self.done && self.queue.is_empty() {
             self.area = None;
         }
-        // `EntityRobot.updateWait`: the more is waiting, the faster it goes.
+
         if self.queue.is_empty() {
             return None;
         }
@@ -132,7 +126,6 @@ impl Site {
         self.queue.pop_front()
     }
 
-    /// `neededItems`: what the blocks still to be placed take, the most needed first.
     pub fn needs(&self) -> Vec<(String, u32)> {
         let mut counts = BTreeMap::new();
         let build = self.build.iter();
@@ -148,7 +141,6 @@ impl Site {
         needs
     }
 
-    /// `powerRequest`: whether it takes any power.
     pub fn wants_power(&self) -> bool {
         self.build.is_some() && !self.done
     }

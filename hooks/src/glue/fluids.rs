@@ -1,5 +1,3 @@
-//! The tank and the pump (`TileTank`, `RenderTank`, `TilePump`).
-
 use super::kept::Kept;
 use super::{mj, pipe_liquids};
 use bc::factory::pump::{self, Action, Around, Pump};
@@ -11,13 +9,13 @@ use rekkit_hooks::page::fluid_sprite;
 use rekkit_hooks::{Entity, Game, game, machine};
 
 const TANK: &str = "buildrust:tank";
-/// The fluid and mB the clients draw in a tank.
+
 const SHOWN: &str = "liquid";
-/// Where the clients draw the end of a pump's tube.
+
 const TUBE: &str = "tube";
-/// `tracker.markTimeIfDelay(2 * updateFactor)`.
+
 const SHOW_EVERY: i64 = 20;
-/// `BuildRustCore.consumeWaterSources`, on unless the config says otherwise.
+
 const CONSUME_WATER: bool = true;
 
 static PUMPS: Kept<Pump> = Kept::new();
@@ -34,7 +32,7 @@ pub fn register(r: &mut dyn Registrar) {
     own.outputs = vec![0];
     own.faces = std::array::from_fn(|_| vec![0]);
     r.block_fluids(&tank, own);
-    // A face reaches the whole column; no face at all reaches the one block's own tank.
+
     r.block_entity_capability_before_game(&FLUIDS, &entity, |_, at| {
         at.side?;
         Some(Box::new(Column(at)))
@@ -56,7 +54,6 @@ pub fn register(r: &mut dyn Registrar) {
     r.item_part(bucket, FuelBucket);
 }
 
-/// The fuel bucket places nothing in the world. A block that takes fuel has had its turn before the item's.
 struct FuelBucket;
 
 #[mod_api::horizon_part]
@@ -70,7 +67,6 @@ impl ItemPart for FuelBucket {
     }
 }
 
-/// A column of tanks: filled from the bottom up, drained at the bottom (`TileTank.fill`, `drain`).
 struct Column(BlockSide);
 
 type Tank = Capability<dyn ResourceHandler<FluidResource>>;
@@ -154,7 +150,7 @@ struct TankBlock;
 
 #[mod_api::horizon_part]
 impl BlockPart for TankBlock {
-    /// A bucket fills it or is filled from it.
+
     fn use_item_on(
         &self,
         host: &mut dyn ServerHost,
@@ -191,7 +187,7 @@ impl BlockEntityPart for TankBlock {
             game.native_set_block_property(pos, "joined", shown);
         }
         let mut own = machine::tank(&event.entity.nbt, 0, tank::CAPACITY_MB);
-        // `moveLiquidBelow`.
+
         if joined && let Some(held) = own.contents.clone() {
             let sunk = game.fill_fluid(below, None, &held.fluid_id, held.amount_mb, true);
             if sunk > 0 {
@@ -224,7 +220,6 @@ impl BlockEntityPart for TankBlock {
         Some(sent)
     }
 
-    /// `RenderTank`: a hundred stages, the last one never reached.
     fn block_entity_submit(&self, _: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let Some((fluid, mb)) = read(&event.entity.nbt) else {
             return;
@@ -254,7 +249,6 @@ fn read(nbt: &Compound) -> Option<(String, u32)> {
     }
 }
 
-/// The world as the pump sees it.
 struct Below<'a, 'g>(&'a Game<'g>);
 
 impl Below<'_, '_> {
@@ -283,7 +277,6 @@ impl Around for Below<'_, '_> {
         (!air).then_some(block)
     }
 
-    /// `Utils.liquidFromBlockId`.
     fn fluid_at(&self, pos: BlockPos) -> Option<&'static str> {
         fluid_of(&self.0.native_block(Self::at(pos)))
     }
@@ -298,7 +291,6 @@ impl Around for Below<'_, '_> {
     }
 }
 
-/// The fluid a block is.
 pub fn fluid_of(block: &str) -> Option<&'static str> {
     let fluids = [
         "minecraft:water",
@@ -309,7 +301,6 @@ pub fn fluid_of(block: &str) -> Option<&'static str> {
     fluids.into_iter().find(|&fluid| fluid == block)
 }
 
-/// `TilePump.isActive`: whether it knows of a source to take.
 pub fn pumping(game: &Game, pos: [i32; 3]) -> bool {
     let active = PUMPS.look(game.level, pos, game.game_time(), Pump::active);
     active == Some(true)
@@ -351,7 +342,6 @@ impl BlockEntityPart for PumpBlock {
         Some(sent)
     }
 
-    /// The tube is an `EntityBlock` half a block wide, from its end up to the pump.
     fn block_entity_submit(&self, _: &dyn ClientHost, event: &mut BlockEntitySubmitEvent<'_>) {
         let Some(Tag::Float(bits)) = event.entity.nbt.get(&TUBE.into()) else {
             return;
@@ -359,7 +349,7 @@ impl BlockEntityPart for PumpBlock {
         let mut low = f32::from_bits(*bits) - event.pos[1] as f32;
         while low < 0.0 {
             let high = (low + 1.0).min(0.0);
-            // Each block of it shows the sprite from its foot up.
+
             for (corners, uv) in block_box([0.25, 0.0, 0.25], [0.75, high - low, 0.75]) {
                 let corners = corners.map(|[x, y, z]| [x, y + low, z]);
                 let sprite = "buildrust:block/blocks_102";

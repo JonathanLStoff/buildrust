@@ -1,6 +1,3 @@
-//! One file for each kind of block. Every part is registered for this mod's own blocks and items,
-//! so no hook ever sees another mod's.
-
 pub mod after;
 pub mod auto_workbench;
 pub mod beams;
@@ -61,7 +58,6 @@ pub fn register(r: &mut dyn Registrar) {
     pipe_gate::register(r);
 }
 
-/// The way a block's `facing` property points.
 pub fn facing(game: &Game, pos: [i32; 3]) -> Direction {
     let name = game.native_block_property(pos, "facing");
     name.and_then(|name| named(&name)).unwrap_or(Direction::Up)
@@ -71,7 +67,6 @@ pub fn named(name: &str) -> Option<Direction> {
     Direction::ALL.into_iter().find(|&d| label(d) == name)
 }
 
-/// A wrench turns the builder and the architect table: west, south, east, north and around again.
 pub fn turn_sideways(game: &mut Game, pos: [i32; 3]) {
     let to = match facing(game, pos) {
         Direction::West => Direction::South,
@@ -82,7 +77,6 @@ pub fn turn_sideways(game: &mut Game, pos: [i32; 3]) {
     game.native_set_block_property(pos, "facing", label(to));
 }
 
-/// The value of a `facing` property.
 pub const fn label(d: Direction) -> &'static str {
     match d {
         Direction::Down => "down",
@@ -94,7 +88,6 @@ pub const fn label(d: Direction) -> &'static str {
     }
 }
 
-/// The state of a block that stands out from the face it was put on (`onBlockPlaced`).
 pub fn put_on(
     level: &dyn LevelHost,
     event: &StateForPlacementEvent<'_>,
@@ -105,17 +98,14 @@ pub fn put_on(
     Some(event.state.with(&states, "facing", side).ok())
 }
 
-/// Whether a player holding `item` turns a block with it.
 pub fn is_wrench(item: &str) -> bool {
     item == "buildrust:wrench"
 }
 
-/// Whether `item` is a pipe, which is placed against a machine rather than opening it.
 pub fn is_pipe(item: &str) -> bool {
     bc::transport::connect::Pipe::from_id(item).is_some()
 }
 
-/// `World.createExplosion` in the block at `pos`, as strong as `range`.
 fn burst(game: &mut Game, pos: [i32; 3], range: f32) {
     let center = pos.map(f64::from);
     let blocks = ExplosionInteraction::Block;

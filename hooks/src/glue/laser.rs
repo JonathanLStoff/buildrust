@@ -1,5 +1,3 @@
-//! The laser (`TileLaser`, `EntityEnergyLaser`).
-
 use super::kept::Kept;
 use super::markers::{array, block_pos, reach};
 use super::{beams, facing, mj, put_on, tables};
@@ -10,12 +8,11 @@ use rekkit_hooks::{Game, machine};
 use std::cell::RefCell;
 
 const LASER: &str = "buildrust:laser";
-/// The beam the clients draw: its ends from the laser's corner, and its sprite's number.
+
 const BEAM: &str = "beam";
 
 type Shown = ([f32; 3], [f32; 3], u8);
 
-/// The beam and its average power are not saved, as in the original.
 static LASERS: Kept<Laser> = Kept::new();
 
 pub fn register(r: &mut dyn Registrar) {
@@ -159,7 +156,7 @@ impl BlockEntityPart for LaserBlock {
         let Some((head, tail, look)) = shown(&event.entity.nbt) else {
             return;
         };
-        // `displayStage` counts frames, ten to a texel: three texels in half a second.
+
         let time = event.draw.game_time().rem_euclid(400) as f32 + event.draw.partial();
         let shift = 40.0 - (time * 0.3).floor() % 40.0;
         let sprite = format!("buildrust:block/laser_{look}");

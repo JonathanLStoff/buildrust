@@ -1,15 +1,11 @@
-//! Pipe gates (`Gate`, `GateVanilla`): the kinds, the triggers and actions they offer, and `resolveActions`.
-
 use super::connect::Family;
 use super::pulser::{EnergyPulser, Pulse};
 use super::wire::WireColor;
 use rekkit_core::side::Direction;
 use serde::{Deserialize, Serialize};
 
-/// Rows per pipe: `Pipe.activatedTriggers` and `activatedActions` are `new ...[8]`, the same for every kind.
 pub const ROWS: usize = 8;
 
-/// `Gate.GateKind` without `None`; the item meta 0..=6 maps to it (`getKindFromDamage`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GateKind {
     Single,
@@ -21,7 +17,6 @@ pub enum GateKind {
     Or4,
 }
 
-/// `Gate.GateConditional`: how rows that share an action combine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Conditional {
     None,
@@ -30,7 +25,7 @@ pub enum Conditional {
 }
 
 impl GateKind {
-    /// `getKindFromDamage`: meta 0 is the plain gate, 1..=6 the iron, gold and diamond AND/OR; other metas are no gate.
+
     pub fn from_meta(meta: u32) -> Option<Self> {
         match meta {
             0 => Some(GateKind::Single),
@@ -44,7 +39,6 @@ impl GateKind {
         }
     }
 
-    /// The inputs the kind takes: 1 for Single, then 2, 3, 4 for each AND/OR tier.
     pub const fn inputs(self) -> u8 {
         match self {
             GateKind::Single => 1,
@@ -54,7 +48,6 @@ impl GateKind {
         }
     }
 
-    /// `GateVanilla#getConditional`: AND for the AND kinds, OR for the OR kinds, none for Single.
     pub const fn conditional(self) -> Conditional {
         match self {
             GateKind::Single => Conditional::None,
@@ -63,7 +56,6 @@ impl GateKind {
         }
     }
 
-    /// Whether the kind offers a wire: red from AND_2 up, blue from AND_3, green and yellow from AND_4 (`addActions`, `addTrigger`).
     pub const fn takes_wire(self, color: WireColor) -> bool {
         let min = match color {
             WireColor::Red => 2,
@@ -73,7 +65,6 @@ impl GateKind {
         self.inputs() >= min
     }
 
-    /// The gate the item `id` puts on a pipe, and whether it is autarchic.
     pub fn from_item(id: &str) -> Option<(Self, bool)> {
         let kinds = (0..7).filter_map(Self::from_meta);
         let all = kinds.flat_map(|kind| [(kind, false), (kind, true)]);
@@ -81,7 +72,6 @@ impl GateKind {
             .find(|(kind, autarchic)| kind.item_id(*autarchic) == id)
     }
 
-    /// `GateVanilla#getTexture`: its sprite in the sheet `blocks`.
     pub const fn sprite(self, autarchic: bool, active: bool) -> u8 {
         let row = if autarchic { 144 } else { 128 };
         let first = match (self, autarchic) {
@@ -98,7 +88,6 @@ impl GateKind {
         first + active as u8
     }
 
-    /// `getName`, from the language file.
     pub const fn name(self) -> &'static str {
         match self {
             GateKind::Single => "Gate",
@@ -111,7 +100,6 @@ impl GateKind {
         }
     }
 
-    /// The rows its screen shows (`GuiGateInterface.nbEntries`).
     pub const fn rows(self) -> usize {
         match self {
             GateKind::Single => 1,
@@ -121,7 +109,6 @@ impl GateKind {
         }
     }
 
-    /// Where row `row` has its trigger, its action and, on the two larger kinds, its filter.
     pub fn cells(self, row: usize) -> ([f32; 2], [f32; 2], Option<[f32; 2]>) {
         let down = |row: usize| 36.0 + 18.0 * row as f32;
         match self.rows() {
@@ -139,7 +126,6 @@ impl GateKind {
         }
     }
 
-    /// The item id; the names after `pipe_gate` are the port's, one for each meta.
     pub const fn item_id(self, autarchic: bool) -> &'static str {
         match (self, autarchic) {
             (GateKind::Single, false) => "buildrust:pipe_gate",
@@ -160,7 +146,6 @@ impl GateKind {
     }
 }
 
-/// `Engine.EnergyStage` as the heat triggers name it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Heat {
     Blue,
@@ -169,7 +154,6 @@ pub enum Heat {
     Red,
 }
 
-/// `TriggerInventory` / `TriggerLiquid` state: empty, holds an item or liquid, has space, full.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Fill {
     Empty,
@@ -178,7 +162,6 @@ pub enum Fill {
     Full,
 }
 
-/// `TriggerPipeContents` kind: what the pipe holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Contents {
     Empty,
@@ -187,27 +170,26 @@ pub enum Contents {
     Energy,
 }
 
-/// A row's trigger (`ITrigger`): what the gate waits for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Trigger {
-    /// The pipe's own redstone input (`triggerRedstoneActive` / `Inactive`).
+
     Redstone { active: bool },
-    /// A machine beside the pipe is active or not (`triggerMachineActive` / `Inactive`).
+
     Machine { active: bool },
-    /// An inventory beside the pipe (`triggerEmptyInventory` and the three others).
+
     Inventory(Fill),
-    /// A tank beside the pipe (`triggerEmptyLiquid` and the three others).
+
     Liquid(Fill),
-    /// What the pipe holds (`triggerPipeEmpty`, `Items`, `Liquids`, `Energy`).
+
     Contents(Contents),
-    /// A wire of `color` is (in)active on the pipe (`triggerRedSignalActive` and the rest).
+
     Signal { color: WireColor, active: bool },
-    /// An engine beside the pipe is at this heat (`triggerBlueEngineHeat` and the rest).
+
     EngineHeat(Heat),
 }
 
 impl Trigger {
-    /// Whether the row takes an item filter (`hasParameter`).
+
     pub fn takes_filter(self) -> bool {
         matches!(
             self,
@@ -217,7 +199,6 @@ impl Trigger {
         )
     }
 
-    /// Its number in the sheet `triggers` and what it is called (`getIndexInTexture`, `getDescription`).
     pub const fn icon(self) -> (u8, &'static str) {
         match self {
             Trigger::Redstone { active: true } => (0, "Redstone Signal On"),
@@ -254,21 +235,20 @@ impl Trigger {
     }
 }
 
-/// A row's action (`IAction`): what the gate does when its trigger is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Action {
-    /// A redstone output from the pipe (`actionRedstone`).
+
     Redstone,
-    /// A wire signal out on `color` (`actionRedSignal` and the rest).
+
     Signal(WireColor),
-    /// Switch a machine beside the pipe (`actionOn`, `actionOff`, `actionLoop`).
+
     Machine(Control),
-    /// The energy pulser fires (`actionEnergyPulser`).
+
     Pulser,
 }
 
 impl Action {
-    /// As [`Trigger::icon`].
+
     pub const fn icon(self) -> (u8, &'static str) {
         match self {
             Action::Redstone => (0, "Redstone Signal"),
@@ -284,7 +264,6 @@ impl Action {
     }
 }
 
-/// Machine control actions (`actionOn`, `actionOff`, `actionLoop`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Control {
     On,
@@ -292,51 +271,47 @@ pub enum Control {
     Loop,
 }
 
-/// What a block beside a pipe offers a gate (`DefaultTriggerProvider`, `DefaultActionProvider`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Beside {
-    /// An inventory with slots (`IInventory` with size above 0).
+
     pub inventory: bool,
-    /// An `ITankContainer` with at least one tank.
+
     pub tank: bool,
-    /// An `IMachine`.
+
     pub machine: bool,
-    /// The machine allows on, off and loop (`allowActions`).
+
     pub machine_control: bool,
-    /// An engine: its own heat triggers replace the defaults (`IOverrideDefaultTriggers`).
+
     pub engine: bool,
 }
 
-/// What the pipe asks of the things around it.
 pub trait Around {
-    /// What is on the far side of the face on `side`; `None` for nothing or a pipe (`tile != null && !(tile instanceof TileGenericPipe)`).
+
     fn beside(&self, side: Direction) -> Option<Beside>;
-    /// `isNearbyTriggerActive`: whether `trigger` is active on this pipe or beside it, with the row's item filter.
+
     fn lit(&self, trigger: Trigger, filter: Option<&str>) -> bool;
 }
 
-/// What `resolve` decided for one tick.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Resolved {
-    /// Every action whose rows came out on, in row order.
+
     pub active: Vec<Action>,
-    /// `broadcastRedstone`: a redstone output is on.
+
     pub redstone: bool,
-    /// `broadcastSignal` per colour (`WireColor::index`).
+
     pub wires: [bool; 4],
 }
 
-/// A gate on a pipe: its kind, the pulser when autarchic, and the eight rows (`GateVanilla`, `Pipe.activatedTriggers`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Gate {
     pub kind: GateKind,
-    /// Present for an autarchic gate (`GateVanilla.pulser`).
+
     pub pulser: Option<EnergyPulser>,
-    /// The trigger of each row (`activatedTriggers`).
+
     pub triggers: [Option<Trigger>; ROWS],
-    /// The item filter of each row (`triggerParameters`).
+
     pub filters: [Option<String>; ROWS],
-    /// The action of each row (`activatedActions`).
+
     pub actions: [Option<Action>; ROWS],
 }
 
@@ -346,8 +321,6 @@ fn push_new<T: PartialEq>(out: &mut Vec<T>, item: T) {
     }
 }
 
-/// The triggers a gate of `kind` on a pipe of `family` offers, in the order a click goes through
-/// them (`ContainerGateInterface`): its wires, the pipe's contents and redstone, and what sits beside it (`PipeTriggerProvider`, `TileGenericPipe`, `DefaultTriggerProvider`).
 pub fn triggers(
     kind: GateKind,
     family: Family,
@@ -412,8 +385,6 @@ pub fn triggers(
     out
 }
 
-/// The actions a gate of `kind` offers: the wire signals it has, the pulser when autarchic, and
-/// redstone and machine control beside the pipe (`GateVanilla#addActions`, `DefaultActionProvider`).
 pub fn actions(
     kind: GateKind,
     autarchic: bool,
@@ -443,8 +414,6 @@ pub fn actions(
     out
 }
 
-/// What a click on a cell holding `now` puts there: the next of `all`, or the one before it.
-/// Past the end the cell is empty, and an empty one starts over (`GuiGateInterface#a`).
 pub fn turn<T: Copy + PartialEq>(all: &[T], now: Option<T>, back: bool) -> Option<T> {
     let at = now.map(|now| all.iter().position(|one| *one == now));
     match (at, back) {
@@ -456,7 +425,7 @@ pub fn turn<T: Copy + PartialEq>(all: &[T], now: Option<T>, back: bool) -> Optio
 }
 
 impl Gate {
-    /// A gate with no rows chosen; `autarchic` adds the pulser (`addEnergyPulser`).
+
     pub fn new(kind: GateKind, autarchic: bool) -> Self {
         Self {
             kind,
@@ -467,8 +436,6 @@ impl Gate {
         }
     }
 
-    /// `resolveActions`: each action is on when its rows are. Rows that share an action combine with AND for the AND kinds,
-    /// OR otherwise (`Gate.GateConditional`, the Java's `else` branch). The pulser is disabled, then enabled by its action.
     pub fn resolve(&mut self, around: &impl Around) -> Resolved {
         if let Some(pulser) = self.pulser.as_mut() {
             pulser.disable();
@@ -508,7 +475,6 @@ impl Gate {
         out
     }
 
-    /// `GateVanilla#update`, once per game tick: steps the pulser. `has_store` is whether the pipe has a power store.
     pub fn tick(&mut self, has_store: bool) -> Option<Pulse> {
         self.pulser
             .as_mut()

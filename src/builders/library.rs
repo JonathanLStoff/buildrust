@@ -1,23 +1,18 @@
-//! The blueprints of the world and the players' books of them (`BptRootIndex`, `BptPlayerIndex`), and the library
-//! block that copies between the two (`TileBlueprintLibrary`).
-
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Lines per page (`BuildRustBuilders.LIBRARY_PAGE_SIZE`).
 pub const PAGE_SIZE: usize = 12;
-/// Ticks either copy takes.
+
 pub const JOB_TICKS: u32 = 100;
-/// Characters of a name shown on a line (`MAX_BLUEPRINTS_NAME_SIZE`).
+
 pub const NAME_CHARS: usize = 14;
 
-/// Every blueprint of the world, by the file key it has in the books. The blueprints themselves are kept by number.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shelf {
-    /// The last number handed out (`maxBpt`); 0 is a blank item's.
+
     pub last: u32,
     pub entries: BTreeMap<String, Entry>,
-    /// The keys in each player's book.
+
     pub books: BTreeMap<String, BTreeSet<String>>,
 }
 
@@ -28,7 +23,7 @@ pub struct Entry {
 }
 
 impl Shelf {
-    /// `storeBluePrint`: the number of a new blueprint.
+
     pub fn store(&mut self, name: &str) -> u32 {
         self.last += 1;
         let entry = Entry {
@@ -39,7 +34,6 @@ impl Shelf {
         self.last
     }
 
-    /// `<name>.bpt`, or the first free `<name>_<n>.bpt`.
     fn key_for(&self, name: &str) -> String {
         let base = if name.is_empty() { "unnamed" } else { name };
         let numbered = (0..).map(|n| format!("{base}_{n}.bpt"));
@@ -49,7 +43,6 @@ impl Shelf {
             .unwrap_or_default()
     }
 
-    /// A player's book; a new one holds everything there is so far.
     fn book(&mut self, owner: &str) -> &mut BTreeSet<String> {
         let all = &self.entries;
         self.books
@@ -57,7 +50,6 @@ impl Shelf {
             .or_insert_with(|| all.keys().cloned().collect())
     }
 
-    /// `addBlueprint`.
     fn add(&mut self, owner: &str, number: u32) {
         let key = self.entries.iter().find(|(_, e)| e.number == number);
         if let Some(key) = key.map(|(key, _)| key.clone()) {
@@ -65,14 +57,12 @@ impl Shelf {
         }
     }
 
-    /// `getNextPage`: the entries after `after`, or the first ones.
     fn after(&mut self, owner: &str, after: Option<&str>) -> Vec<String> {
         let later = |key: &&String| after.is_none_or(|after| key.as_str() > after);
         let book = self.book(owner).iter();
         book.filter(later).take(PAGE_SIZE).cloned().collect()
     }
 
-    /// `getPrevPage`, in the order it is read.
     fn before(&mut self, owner: &str, before: &str) -> Vec<String> {
         let book = self.book(owner).iter().rev();
         let earlier = book.filter(|key| key.as_str() < before);
@@ -82,29 +72,27 @@ impl Shelf {
     }
 }
 
-/// A line of the page: the entry's key and the name shown.
 type Line = (String, String);
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Library {
-    /// The player who placed it; the book is theirs.
+
     pub owner: String,
-    /// Only the owner opens it.
+
     pub locked: bool,
     pub page: Vec<Line>,
     pub selected: Option<usize>,
-    /// Ticks the blueprint in slot 0 has been read for.
+
     pub progress_in: u32,
-    /// Ticks the item in slot 2 has been written for.
+
     pub progress_out: u32,
 }
 
-/// What the glue does with the four slots.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Act {
-    /// Slot 0 goes to slot 1: its blueprint is in the book.
+
     Stored,
-    /// Slot 2 goes to slot 3 as a copy of this entry; None is a blank one.
+
     Written(Option<Entry>),
 }
 
@@ -118,21 +106,17 @@ impl Library {
         self.selected = None;
     }
 
-    /// The first page.
     pub fn open(&mut self, shelf: &mut Shelf) {
         let keys = shelf.after(&self.owner, None);
         self.show(shelf, keys);
     }
 
-    /// A press of `>`: past the last page comes an empty one, then the first again.
     pub fn next_page(&mut self, shelf: &mut Shelf) {
         let last = self.page.last().map(|(key, _)| key.clone());
         let keys = shelf.after(&self.owner, last.as_deref());
         self.show(shelf, keys);
     }
 
-    /// A press of `<`. The original has the page before (`getPrevPage`) but never uses it, and goes one line
-    /// down instead.
     pub fn previous_page(&mut self, shelf: &mut Shelf) {
         let keys = match self.page.first() {
             Some((first, _)) => shelf.before(&self.owner, first),
@@ -151,7 +135,6 @@ impl Library {
         }
     }
 
-    /// `deleteSelectedBpt`: out of the book, not out of the world.
     pub fn delete_selected(&mut self, shelf: &mut Shelf) {
         let Some((key, _)) = self.selected.and_then(|line| self.page.get(line)) else {
             return;
@@ -163,7 +146,6 @@ impl Library {
         self.show(shelf, keys);
     }
 
-    /// `updateEntity`. `slots`: the number of the blueprint in slot 0, and whether slots 1 to 3 hold something.
     pub fn tick(
         &mut self,
         slots: (Option<u32>, [bool; 3]),
@@ -196,14 +178,12 @@ impl Library {
         acts
     }
 
-    /// The blueprint read from slot 0 goes in the book.
     pub fn keep(&mut self, shelf: &mut Shelf, number: u32) {
         shelf.add(&self.owner, number);
         self.open(shelf);
     }
 }
 
-/// What can be clicked on the screen (`GuiBlueprintLibrary`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Button {
     Previous,
@@ -215,7 +195,6 @@ pub enum Button {
 impl Button {
     pub const ALL: [Button; 4] = [Button::Previous, Button::Next, Button::Delete, Button::Lock];
 
-    /// Its left, top, width and height.
     pub fn place(self) -> [f32; 4] {
         match self {
             Button::Previous => [100.0, 23.0, 20.0, 20.0],
@@ -226,7 +205,6 @@ impl Button {
     }
 }
 
-/// What a click at `at` sends: a button's index, or its line's number after the buttons.
 pub fn click([x, y]: [f32; 2]) -> Option<i32> {
     let inside = |b: &Button| {
         let [left, top, width, height] = b.place();

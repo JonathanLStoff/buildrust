@@ -1,6 +1,3 @@
-//! Every pipe (`BlockGenericPipe`, `TileGenericPipe`): what it joins, where it points and the wrench.
-//! What travels in it is in `pipe_items`, `pipe_liquids` and `pipe_power`.
-
 use super::{
     is_pipe, is_wrench, label, mj, named, pipe_filters, pipe_gate, pipe_items, pipe_kit,
     pipe_liquids, pipe_power, pipe_suck,
@@ -40,16 +37,13 @@ const PIPES: [&str; 22] = [
     "pipe_structure_cobblestone",
 ];
 
-/// The count of `CHANGES` a pipe last worked its joins out at, and whether it was powered then.
 const SEEN: &str = "seen";
 const LIT: &str = "lit";
-/// On pipes that work without anything in them.
+
 const AWAKE: &str = "awake";
-/// The pipe's family, for the hooks that see only its saved data.
+
 const FAMILY: &str = "family";
 
-/// How often a neighbour of each place has changed: what a neighbour takes can only be asked in the
-/// pipe's own tick. Two dimensions share a place's count, which costs one needless look.
 static CHANGES: Mutex<BTreeMap<[i32; 3], i32>> = Mutex::new(BTreeMap::new());
 
 fn changes(pos: [i32; 3]) -> i32 {
@@ -73,7 +67,6 @@ pub fn register(r: &mut dyn Registrar) {
     });
 }
 
-/// The way into an item or liquid pipe for the tubes, pipes and machines of other mods.
 struct Entrance(BlockSide);
 
 impl Entrance {
@@ -85,7 +78,6 @@ impl Entrance {
     }
 }
 
-/// Liquid goes in and moves on by itself; nothing is taken out of a pipe from outside.
 impl ResourceHandler<FluidResource> for Entrance {
     fn size(&self, _: &mut dyn ServerHost) -> usize {
         1
@@ -148,13 +140,12 @@ impl conduit::ItemConduit for Entrance {
 
 pub struct PipeBlock;
 
-/// A pipe in the world, as its tick sees it.
 pub struct At {
     pub pos: [i32; 3],
     pub pipe: Pipe,
-    /// The sides it is joined on, a bit a side.
+
     pub joined: u8,
-    /// Where an iron pipe lets out and a wooden one pulls from.
+
     pub facing: Option<Direction>,
 }
 
@@ -189,12 +180,10 @@ pub fn next(pos: [i32; 3], side: Direction) -> [i32; 3] {
     [pos[0] + x, pos[1] + y, pos[2] + z]
 }
 
-/// The pipe on `side` of `pos`, if there is one.
 pub fn pipe_at(game: &Game, pos: [i32; 3]) -> Option<Pipe> {
     Pipe::from_id(&game.native_block(pos))
 }
 
-/// `IMachine`: what the machines without an inventory or tank to look at take and give.
 fn machine(block: &str) -> Option<Neighbour> {
     let (solids, liquids) = match block {
         "buildrust:quarry" | "buildrust:mining_well" | "buildrust:filler" => (true, false),
@@ -206,7 +195,6 @@ fn machine(block: &str) -> Option<Neighbour> {
     Some(Neighbour::Machine { solids, liquids })
 }
 
-/// What is on `side`, as far as a pipe of `family` cares.
 fn neighbour(game: &mut Game, pos: [i32; 3], side: Direction, family: Family) -> Neighbour {
     let at = next(pos, side);
     let block = game.native_block(at);
@@ -233,7 +221,7 @@ fn neighbour(game: &mut Game, pos: [i32; 3], side: Direction, family: Family) ->
             Some(_) => Neighbour::PowerReceiver,
             None => Neighbour::Other,
         },
-        // It joins anything with a block entity; the kind makes no difference.
+
         Family::Structure => match game.host.block_entity(game.level, at) {
             Some(_) => Neighbour::Inventory,
             None => Neighbour::Other,
@@ -241,7 +229,6 @@ fn neighbour(game: &mut Game, pos: [i32; 3], side: Direction, family: Family) ->
     }
 }
 
-/// Works out the joins of the pipe and where it points, and writes both to its block.
 fn join(game: &mut Game, at: &mut At, fresh: bool) {
     let before = at.joined;
     let mut beside = [Neighbour::Other; 6];
@@ -264,7 +251,7 @@ fn join(game: &mut Game, at: &mut At, fresh: bool) {
         Material::Wood | Material::Emerald => {
             item_kinds::keep_source(at.facing, |side| gives(at, beside[side as usize], side))
         }
-        // `switchPosition` on placement: counts on from the placed metadata (down), and keeps it when no side takes.
+
         Material::Iron if fresh => {
             item_kinds::next_exit(Some(Direction::Down), |side| beside[side as usize]).or(at.facing)
         }
@@ -273,7 +260,6 @@ fn join(game: &mut Game, at: &mut At, fresh: bool) {
     point(game, at, to);
 }
 
-/// `PipeLogicWood.isInput`: joined to something it can pull out of.
 fn gives(at: &At, beside: Neighbour, side: Direction) -> bool {
     at.joins(side) && !matches!(beside, Neighbour::Pipe(_))
 }
@@ -285,7 +271,6 @@ fn point(game: &mut Game, at: &mut At, to: Option<Direction>) {
     }
 }
 
-/// The wrench on a pipe that points somewhere, and redstone on an iron one: on to the next side.
 fn turn(game: &mut Game, at: &mut At) -> bool {
     if !matches!(at.pipe.family, Family::Items | Family::Liquids) {
         return false;
@@ -364,7 +349,6 @@ impl BlockPart for PipeBlock {
         done.then_some(InteractionResult::Success)
     }
 
-    /// `BlockGenericPipe.i`: redstone wire runs up to every pipe.
     fn is_signal_source(&self, _: &dyn LevelHost, event: &mut IsSignalSourceEvent) {
         event.source = true;
     }

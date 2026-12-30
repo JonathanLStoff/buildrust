@@ -1,6 +1,3 @@
-//! What players fix onto pipes: wires, a gate and facades (`Pipe#updateSignalState`,
-//! `Pipe#resolveActions`, `BlockGenericPipe#a`, `ItemFacade`).
-
 use super::kept::Kept;
 use super::pipes::{At, next, pipe_at};
 use super::{fluids, mj, pipe_items, pipe_liquids, pipe_power, tables};
@@ -24,11 +21,11 @@ use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
 const KIT: &str = "kit";
-/// On pipes with a wire or a gate, which have something to do every tick.
+
 const LIVE: &str = "kit_live";
-/// What a gate tells the filler beside it, a [`Control`] by number.
+
 pub const MODE: &str = "gate_mode";
-/// `actionTracker.markTimeIfDelay(worldObj, 10)`.
+
 const RESOLVE_EVERY: i64 = 10;
 pub const FACADE: &str = "buildrust:pipe_facade";
 
@@ -36,25 +33,22 @@ pub const FACADE: &str = "buildrust:pipe_facade";
 #[serde(default)]
 pub struct Kit {
     pub gate: Option<Gate>,
-    /// By colour: whether the wire is there, carries a signal, and is fed by the gate.
+
     wires: [bool; 4],
     lit: [bool; 4],
     fed: [bool; 4],
-    /// The sides each wire goes on to, and those the pipe is joined on: a bit a side.
+
     links: [u8; 4],
     joined: u8,
     pub facades: Facades,
-    /// `broadcastRedstone`.
+
     redstone: bool,
-    /// The rows whose trigger is on, a bit a row.
+
     pub rows: u8,
 }
 
-/// The kit and its wires' strengths, which the original does not save either.
 static KITS: Kept<(Kit, Wires)> = Kept::new();
 
-/// The pipes that give a redstone signal, by dimension and place, and the sides they are joined on.
-/// shortcut: all dimensions of mods count as one, name them if pipes there light each other up.
 static POWERED: LazyLock<Mutex<Powered>> = LazyLock::new(Mutex::default);
 type Powered = HashMap<(u8, [i32; 3]), u8>;
 
@@ -110,7 +104,6 @@ pub fn sent(nbt: &Compound, sent: &mut Compound) {
     }
 }
 
-/// Changes the kit of the pipe at `pos`; `f` answers whether it did.
 pub fn change(game: &mut Game, pos: [i32; 3], f: impl FnOnce(&mut Kit) -> bool) -> bool {
     let changed = game.native_with_mod_block_entity(pos, |entity| {
         let mut kit = load(&entity.nbt).unwrap_or_default();
@@ -131,7 +124,6 @@ pub fn change(game: &mut Game, pos: [i32; 3], f: impl FnOnce(&mut Kit) -> bool) 
     true
 }
 
-/// `addCollidingBlockToList`: facades are solid too. Without one the pipe has its block's own shape.
 pub fn shape(game: &mut Game, at: &At) {
     let Some(entity) = game.host.block_entity(game.level, at.pos) else {
         return;
@@ -158,7 +150,6 @@ pub fn shape(game: &mut Game, at: &At) {
     }
 }
 
-/// From the middle of a pipe to `side`.
 fn arm(side: Direction) -> [f64; 6] {
     let to = side.offset();
     std::array::from_fn(|i| match (i / 3, to[i % 3]) {
@@ -178,7 +169,6 @@ pub fn has_gate(game: &Game, pos: [i32; 3]) -> bool {
     read(game, pos).is_some_and(|kit| kit.gate.is_some())
 }
 
-/// Puts the wire or gate `item` on the pipe; None if it is neither or there is one already.
 pub fn attach(game: &mut Game, pos: [i32; 3], item: &str) -> Option<()> {
     let wire = WireColor::ALL
         .into_iter()
@@ -199,7 +189,6 @@ pub fn attach(game: &mut Game, pos: [i32; 3], item: &str) -> Option<()> {
     })
 }
 
-/// `BptBlockPipe`: the wires and gate of a pipe as a blueprint keeps them, and the items they take.
 pub fn plan(nbt: &Compound) -> Option<(String, Vec<String>)> {
     let kit = load(nbt)?;
     let wires = WireColor::ALL.into_iter();
@@ -216,7 +205,6 @@ pub fn plan(nbt: &Compound) -> Option<(String, Vec<String>)> {
     Some((::serde_json::to_string(&own).ok()?, needs))
 }
 
-/// Puts a blueprint's wires and gate on a pipe just built.
 pub fn equip(game: &mut Game, pos: [i32; 3], plan: &str) {
     if let Ok(own) = ::serde_json::from_str(plan) {
         change(game, pos, |kit| {
@@ -226,7 +214,6 @@ pub fn equip(game: &mut Game, pos: [i32; 3], plan: &str) {
     }
 }
 
-/// `stripEquipment`: takes off the last wire, or the gate once there is none.
 pub fn strip(game: &mut Game, pos: [i32; 3]) -> bool {
     let mut off = None;
     let mut dark = false;
@@ -261,7 +248,6 @@ fn one(item: &str) -> Stack {
     }
 }
 
-/// `onBlockRemoval`.
 pub fn drops(nbt: &Compound) -> Vec<ItemStack> {
     let Some(kit) = load(nbt) else {
         return Vec::new();
@@ -278,14 +264,12 @@ pub fn drops(nbt: &Compound) -> Vec<ItemStack> {
     all.iter().filter_map(build).collect()
 }
 
-/// The pipe at `pos` is gone from every dimension's list; one that is still there puts itself back.
 pub fn forget(pos: [i32; 3]) {
     if let Ok(mut powered) = POWERED.lock() {
         powered.retain(|(_, at), _| *at != pos);
     }
 }
 
-/// Notes the redstone signal of the pipe at `pos` (its joined sides, or None) and tells around.
 fn key(game: &mut Game, pos: [i32; 3]) -> (u8, [i32; 3]) {
     let dimension = match game.level.dimension().id(&*game.host).as_deref() {
         Some("minecraft:overworld") => 0,
@@ -296,8 +280,6 @@ fn key(game: &mut Game, pos: [i32; 3]) -> (u8, [i32; 3]) {
     (dimension, pos)
 }
 
-/// Java's `resolveActions` clears `broadcastRedstone` before its triggers read the world, so the pipe's own
-/// output does not come back to them through a block beside it. `reveal` puts the output back, telling no one.
 fn hide(game: &mut Game, pos: [i32; 3]) -> Option<((u8, [i32; 3]), u8)> {
     let key = key(game, pos);
     let value = POWERED.lock().ok()?.remove(&key)?;
@@ -324,14 +306,13 @@ fn signal(game: &mut Game, pos: [i32; 3], on: Option<u8>) {
     drop(powered);
     if before != on {
         game.native_update_signal_neighbors(pos);
-        // It powers what is behind a block too.
+
         for side in Direction::ALL {
             game.native_update_signal_neighbors(next(pos, side));
         }
     }
 }
 
-/// `isPoweringTo`: to every side but the pipes it is joined to.
 pub fn powers(level: &dyn LevelHost, event: &BlockSignalEvent) -> bool {
     let BlockPos { x, y, z } = event.pos;
     let Ok(powered) = POWERED.lock() else {
@@ -358,7 +339,6 @@ pub fn powers(level: &dyn LevelHost, event: &BlockSignalEvent) -> bool {
     block.and_then(Pipe::from_id).is_none()
 }
 
-/// The world beside a pipe, as its gate sees it.
 struct World<'a, 'g> {
     game: RefCell<&'a mut Game<'g>>,
     at: &'a At,
@@ -366,7 +346,6 @@ struct World<'a, 'g> {
     lit: [bool; 4],
 }
 
-/// `ActionManager.getNeighborTriggers`: the fluid a filled container holds.
 fn fluid_in(item: &str) -> Option<String> {
     let (space, name) = item.split_once(':')?;
     let fluid = name
@@ -375,7 +354,6 @@ fn fluid_in(item: &str) -> Option<String> {
     Some(format!("{space}:{fluid}"))
 }
 
-/// `IMachine.isActive`; None for a block that is no machine.
 fn active(game: &mut Game, pos: [i32; 3], block: &str) -> Option<bool> {
     let machine = matches!(
         block,
@@ -414,14 +392,13 @@ fn active(game: &mut Game, pos: [i32; 3], block: &str) -> Option<bool> {
 }
 
 impl World<'_, '_> {
-    /// The place on `side` and its block; None for a pipe (`!(tile instanceof TileGenericPipe)`).
+
     fn other(&self, side: Direction) -> Option<([i32; 3], String)> {
         let pos = self.at.beside(side);
         let block = self.game.borrow().native_block(pos);
         (block != "minecraft:air" && Pipe::from_id(&block).is_none()).then_some((pos, block))
     }
 
-    /// `TriggerInventory.isTriggerActive`.
     fn inventory(&self, side: Direction, fill: Fill, filter: Option<&str>) -> bool {
         let Some((pos, _)) = self.other(side) else {
             return false;
@@ -446,7 +423,6 @@ impl World<'_, '_> {
         }
     }
 
-    /// `TriggerLiquidContainer.isTriggerActive`.
     fn tank(&self, side: Direction, fill: Fill, filter: Option<&str>) -> bool {
         let Some((pos, _)) = self.other(side) else {
             return false;
@@ -480,7 +456,6 @@ impl World<'_, '_> {
         }
     }
 
-    /// `TriggerPipeContents.isTriggerActive`.
     fn contents(&self, what: Contents, filter: Option<&str>) -> bool {
         match self.at.pipe.family {
             Family::Items => {
@@ -556,7 +531,6 @@ impl Around for World<'_, '_> {
     }
 }
 
-/// The wires beside a pipe: the sides each goes on to and what comes from there.
 struct Joined([[Option<u8>; 6]; 4]);
 
 impl Joined {
@@ -570,7 +544,7 @@ impl Joined {
             if !wire_joins(at.pipe, pipe, false) {
                 continue;
             }
-            // One that has not ticked yet has its wires, without a signal.
+
             let seen = KITS.look(game.level, pos, now, |(kit, wires)| {
                 (kit.wires, wires.strength)
             });
@@ -639,7 +613,7 @@ pub fn tick(game: &mut Game, at: &At, entity: &mut Entity) {
                 wires.strength[i] = 0;
                 continue;
             }
-            // Each pipe reads its neighbours every tick, so there is nothing to send them.
+
             let _ = wires.update(color, kit.fed[i], &near);
             kit.lit[i] = wires.strength[i] > 0;
             let on = Direction::ALL
@@ -668,7 +642,6 @@ pub fn tick(game: &mut Game, at: &At, entity: &mut Entity) {
     KITS.put(level, pos, now, (kit, wires));
 }
 
-/// The kit without the pulser's progress, which changes every tick and is worth no message.
 fn still(kit: &Kit) -> Kit {
     let mut kit = kit.clone();
     if let Some(pulser) = kit.gate.as_mut().and_then(|gate| gate.pulser.as_mut()) {
@@ -677,7 +650,6 @@ fn still(kit: &Kit) -> Kit {
     kit
 }
 
-/// The pipes with a power store of their own (`IPowerReceptor`).
 fn has_store(pipe: Pipe) -> bool {
     matches!(
         pipe.material,
@@ -685,7 +657,6 @@ fn has_store(pipe: Pipe) -> bool {
     )
 }
 
-/// `IActionReceptor.actionActivated`, which only the filler has.
 fn command(game: &mut Game, at: &At, mode: Control) {
     let mode = match mode {
         Control::On => 1,
@@ -702,7 +673,6 @@ fn command(game: &mut Game, at: &At, mode: Control) {
     }
 }
 
-/// What the gate of the pipe at `pos` offers: its triggers and its actions.
 pub fn offers(game: &mut Game, pos: [i32; 3]) -> Option<(Vec<Trigger>, Vec<Action>)> {
     let kit = read(game, pos)?;
     let gate = kit.gate?;
@@ -724,7 +694,7 @@ struct FacadeItem;
 
 #[mod_api::horizon_part]
 impl ItemPart for FacadeItem {
-    /// `ItemFacade.getItemDisplayName`.
+
     fn item_name(&self, _: &dyn Host, event: &mut ItemNameEvent<'_>) {
         let Some(block) = tables::facade_of(event.stack) else {
             return;
@@ -735,7 +705,6 @@ impl ItemPart for FacadeItem {
         *event.name = Some(own.append(Text::literal(": ")).append(block));
     }
 
-    /// `ItemFacade.onItemUseFirst`.
     fn use_on(&self, host: HostSide, event: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
         let HostSide::Server(host) = host else {
             return None;
@@ -772,15 +741,13 @@ impl ItemPart for FacadeItem {
     }
 }
 
-/// Every full block's sprite on each side, from the models of the resource packs in use.
 static SPRITES: LazyLock<Mutex<HashMap<String, [String; 6]>>> = LazyLock::new(Mutex::default);
 
-/// Notes the sprites a facade of each block shows.
 pub fn models_baked(context: &RegistrationContext, models: &BakedModels<'_>) {
     let Ok(blocks) = context.registry("minecraft:block") else {
         return;
     };
-    // The properties full blocks have, in the state one is placed in.
+
     let states: [&[(&str, &str)]; 5] = [
         &[],
         &[("axis", "y")],
@@ -815,7 +782,6 @@ pub fn models_baked(context: &RegistrationContext, models: &BakedModels<'_>) {
     }
 }
 
-/// `PipeWorldRenderer.renderPipe`, all but the pipe itself.
 pub fn draw(nbt: &Compound, draw: &mut dyn BlockEntityDrawContext) {
     let Some(kit) = load(nbt) else {
         return;
@@ -853,7 +819,7 @@ pub fn draw(nbt: &Compound, draw: &mut dyn BlockEntityDrawContext) {
         let known = known.map_or("minecraft:block/stone", |sides| &sides[side as usize]);
         let joined = kit.joined & side.bit() != 0;
         for (i, bounds) in facade::pieces(side, joined).into_iter().enumerate() {
-            // Without a pipe through it, the second piece is the stub that holds it.
+
             let stub = !joined && i == 1;
             fill(
                 draw,

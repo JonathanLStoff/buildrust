@@ -1,5 +1,3 @@
-//! The three engines (`BlockEngine`, `TileEngine`, `ContainerEngine`, `RenderEngine`).
-
 use super::{burst, facing, is_pipe, is_wrench, label, mj, named};
 use bc::Direction;
 use bc::energy::engine::{self, Around, Engine, Kind, Shown, TANK_MB};
@@ -14,7 +12,6 @@ const ENGINES: [(&str, Kind); 3] = [
     ("engine_iron", Kind::Iron),
 ];
 
-/// The tag clients draw the piston from: when, how far, how fast.
 const SHOWN: [&str; 3] = ["since", "progress", "speed"];
 
 pub fn register(r: &mut dyn Registrar) {
@@ -26,7 +23,7 @@ pub fn register(r: &mut dyn Registrar) {
         }
         mj::receives(r, &entity);
         if kind != Kind::Wood {
-            // A vanilla menu with the one slot; its other places are not shown.
+
             r.block_container(
                 &block,
                 ModContainer {
@@ -55,8 +52,6 @@ pub fn register(r: &mut dyn Registrar) {
 
 struct EngineBlock(Kind);
 
-/// Turns the engine to the next side with something to power, from the side after `from`
-/// (`TileEngine.switchOrientation`).
 fn turn(game: &mut Game, pos: [i32; 3], from: Direction) -> bool {
     let at = Direction::ALL.iter().position(|&d| d == from).unwrap_or(0);
     let mut sides = (1..=6).map(|i| Direction::ALL[(at + i) % 6]);
@@ -224,7 +219,6 @@ fn slot(entity: &Entity) -> Option<&ItemStack> {
     entity.items.first()?.as_ref()
 }
 
-/// Uses one of the item in the slot, leaving its container (`Utils.consumeItem`).
 fn eat(game: &mut Game, entity: &mut Entity) {
     let Some(item) = slot(entity) else { return };
     let left = if item.count() > 1 {
@@ -237,7 +231,6 @@ fn eat(game: &mut Game, entity: &mut Entity) {
     entity.items[0] = left;
 }
 
-/// Empties a full bucket from the slot into its tank, if all of it fits (`EngineIron.update`).
 fn pour(game: &mut Game, entity: &mut Entity, state: &mut Engine) {
     let hot = state.heat > engine::COOLANT_THRESHOLD;
     let held = slot(entity).map(|item| game.item_id(item.item()));
@@ -250,7 +243,6 @@ fn pour(game: &mut Game, entity: &mut Entity, state: &mut Engine) {
     }
 }
 
-/// Red dust at the four sides, as often as a block's random display tick comes.
 fn smoke(game: &mut Game, pos: [i32; 3], now: i64) {
     let mix = (now ^ i64::from(pos[0] * 31 + pos[1] * 17 + pos[2] * 7)).wrapping_mul(0x5DEE_CE66D);
     let roll = (mix >> 16).unsigned_abs();
@@ -265,7 +257,6 @@ fn smoke(game: &mut Game, pos: [i32; 3], now: i64) {
     }
 }
 
-/// What the screens show; the menu carries 16 bits a slot.
 fn data(state: &Engine) -> Vec<i32> {
     let fluid = |id: Option<&str>| match id {
         Some("minecraft:lava") => 1,
@@ -320,7 +311,6 @@ fn screen(kind: Kind, data: &[i32], origin: [f32; 2], draw: &mut dyn DrawContext
     page.text("Inventory", [8.0, SIZE[1] - 94.0], LABEL);
 }
 
-/// The piston and the chamber it opens; the rest of the engine is its block model.
 fn draw(kind: Kind, nbt: &Compound, front: &str, draw: &mut dyn BlockEntityDrawContext) {
     const PISTON: ModelBox = ModelBox::new([0.0, 4.0, 0.0], [16.0, 4.0, 16.0], [0.0, 1.0]);
     const CHAMBER: ModelBox = ModelBox::new([3.0, 4.0, 3.0], [10.0, 2.0, 10.0], [1.0, 1.0]);
@@ -358,7 +348,7 @@ fn draw(kind: Kind, nbt: &Compound, front: &str, draw: &mut dyn BlockEntityDrawC
     };
     show(PISTON, lift, base);
     for i in 0..=((lift + 2.0) / 2.0) as u8 {
-        // At rest its top is level with the piston's, and the original draws it last.
+
         show(
             CHAMBER,
             f32::from(i) * 2.0 + 0.01,
