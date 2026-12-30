@@ -6,5 +6,12 @@
   "original_display_name": "BuildCraft",
   "human_approved": true,
   "human_approved_at": "2026-12-27",
-  "standalone_repo": "https://github.com/JonathanLStoff/buildrust"
+  "standalone_repo": "https://github.com/JonathanLStoff/buildrust",
+  "contributors": [
+    {
+      "name": "Jonathan Stoff",
+      "login": "JonathanLStoff",
+      "id": 94483749
+    }
+  ]
 }

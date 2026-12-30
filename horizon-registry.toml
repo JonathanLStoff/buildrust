@@ -23,5 +23,5 @@ Modified BuildCraft 3.2.0 textures are retained under the MMPL-1.0.1 license; al
 - Original mod: [BuildCraft 3.2.0](https://github.com/BuildCraft/BuildCraft/tree/3.2.0) by SpaceToad and BuildCraft contributors.
 - License: [Minecraft Mod Public License 1.0.1 (MMPL-1.0.1)](https://github.com/BuildCraft/BuildCraft/blob/3.2.0/buildcraft_resources/LICENSE.txt).
 """
-authors = ["Rekkit Contributors", "SpaceToad (BuildCraft)"]
+authors = ["Jonathan Stoff (@JonathanLStoff)", "SpaceToad (BuildCraft)", "Rekkit Contributors"]
 license = "MMPL-1.0.1"

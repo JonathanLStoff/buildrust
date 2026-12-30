@@ -2,6 +2,8 @@
 name = "buildrust"
 version = "0.1.2"
 edition = "2021"
+authors = ["Jonathan Stoff (@JonathanLStoff)", "SpaceToad (BuildCraft)", "Rekkit Contributors"]
+repository = "https://github.com/JonathanLStoff/buildrust"
 
 [dependencies]
 rekkit_core = { path = "../../crates/rekkit_core" }
