@@ -1,3 +1,4 @@
+use super::pipe_power::Flow;
 use super::{
     is_pipe, is_wrench, label, mj, named, pipe_filters, pipe_gate, pipe_items, pipe_kit,
     pipe_liquids, pipe_power, pipe_suck,
@@ -8,6 +9,7 @@ use bc::transport::item_kinds;
 use bc::transport::items::NORMAL_SPEED;
 use bc::transport::liquid::CAPACITY_MB;
 use mod_api::*;
+use rekkit_hooks::power::{MJ_CONDUIT, MjConduit};
 use rekkit_hooks::{Entity, Game, bridge, conduit, game, power};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -64,6 +66,11 @@ pub fn register(r: &mut dyn Registrar) {
     r.block_entity_capability(&FLUIDS, &entity, |host, at| {
         let pipe = pipe_at(&Game::at(host, at.level), at.pos)?;
         (pipe.family == Family::Liquids).then(|| Box::new(Entrance(at)) as Box<_>)
+    });
+    r.block_entity_capability(&MJ_CONDUIT, &entity, |host, at| {
+        let pipe = pipe_at(&Game::at(host, at.level), at.pos)?;
+        (pipe.family == Family::Power && at.side.is_some())
+            .then(|| Box::new(Entrance(at)) as Box<_>)
     });
 }
 
@@ -135,6 +142,30 @@ impl conduit::ItemConduit for Entrance {
         let mut game = Game::at(host, self.0.level);
         let stack = bridge::stack(&game.stack(&stack));
         pipe_items::enter(&mut game, self.0.pos, from, stack, NORMAL_SPEED, None)
+    }
+}
+
+impl MjConduit for Entrance {
+    fn asked(&self, host: &mut dyn ServerHost) -> f64 {
+        let mut game = Game::at(host, self.0.level);
+        let asked = self
+            .from()
+            .and_then(|from| pipe_power::asked(&mut game, self.0.pos, from));
+        asked.unwrap_or(0).into()
+    }
+
+    fn receive(&self, host: &mut dyn ServerHost, mj: f64) {
+        if let Some(from) = self.from() {
+            let mut game = Game::at(host, self.0.level);
+            pipe_power::pass(&mut game, self.0.pos, from, Flow::Mj(mj as f32));
+        }
+    }
+
+    fn request(&self, host: &mut dyn ServerHost, mj: i32) {
+        if let Some(from) = self.from() {
+            let mut game = Game::at(host, self.0.level);
+            pipe_power::pass(&mut game, self.0.pos, from, Flow::Ask(mj));
+        }
     }
 }
 
@@ -217,6 +248,9 @@ fn neighbour(game: &mut Game, pos: [i32; 3], side: Direction, family: Family) ->
             Some(tanks) if tanks.size(game.host) > 0 => Neighbour::Tank,
             _ => Neighbour::Other,
         },
+        Family::Power if power::conduit(game, pos, side).is_some() => {
+            Neighbour::Conduit(Family::Power)
+        }
         Family::Power => match power::receiver(game, pos, side) {
             Some(_) => Neighbour::PowerReceiver,
             None => Neighbour::Other,
