@@ -6,7 +6,7 @@ use bc::transport::power::{Action, Around, PowerPipe, Receiver};
 use bc::transport::power_wood::WoodPipe;
 use mod_api::*;
 use rekkit_hooks::model_box::block_box;
-use rekkit_hooks::power::{MjConduit, MjReceiver};
+use rekkit_hooks::power::MjConduit;
 use rekkit_hooks::{Entity, Game, machine, power};
 use std::cell::RefCell;
 
@@ -32,7 +32,7 @@ thread_local! {
 struct Beside {
     pipes: [bool; 6],
     conduits: [Option<Capability<dyn MjConduit>>; 6],
-    machines: [Option<(Capability<dyn MjReceiver>, Receiver)>; 6],
+    machines: [Option<(power::Taker, Receiver)>; 6],
 }
 
 impl Around for Beside {

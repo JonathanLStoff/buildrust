@@ -1,7 +1,7 @@
 use bc::power::{self, Power};
 use mod_api::{BlockEntityTypeKey, BlockSide, Compound, Registrar, ServerHost, Tag};
 use rekkit_hooks::Game;
-use rekkit_hooks::power::{MJ, MjReceiver, MjStore};
+use rekkit_hooks::power::{MjReceiver, MjStore};
 
 const STORED: &str = "mj";
 const LOST_AT: &str = "mj_lost_at";
@@ -88,7 +88,7 @@ impl MjReceiver for Machine {
 }
 
 pub fn receives(r: &mut dyn Registrar, kind: &BlockEntityTypeKey) {
-    r.block_entity_capability(&MJ, kind, |host, at| {
+    rekkit_hooks::power::offer(r, kind, |host, at| {
         let block = Game::at(host, at.level).native_block(at.pos);
         power::config(&block)?;
         Some(Box::new(Machine(at)))
