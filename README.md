@@ -15,7 +15,13 @@
 
 ## Screenshots
 
-![01_quarry_pipes_and_engines](screenshots/01_quarry_pipes_and_engines.png)
+![Quarry at work](screenshots/01_quarry_at_work.jpg)
+![Quarry from above](screenshots/02_quarry_from_above.jpg)
+![Sorting pipes](screenshots/03_sorting_pipes.jpg)
+![Oil refinery](screenshots/04_oil_refinery.jpg)
+![Tanks](screenshots/05_tanks.jpg)
+![Engines](screenshots/06_engines.jpg)
+![Machines](screenshots/07_machines.jpg)
 
 ## Installing
 

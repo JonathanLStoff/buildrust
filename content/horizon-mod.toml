@@ -3,7 +3,7 @@
 
 id = "buildrust"
 name = "BuildRust"
-version = "0.1.4"
+version = "0.1.5"
 description = "BuildRust's engines, pipes, machines, gates and builders."
 authors = ["Jonathan Stoff (@JonathanLStoff)", "SpaceToad (BuildCraft)", "Rekkit Contributors"]
 api = "0.2"
